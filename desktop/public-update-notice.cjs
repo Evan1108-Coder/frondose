@@ -81,7 +81,13 @@ function createPublicUpdateNotice({ installed, arch, load, save, onChange, fetch
   }
   return {
     init, snapshot, check, download,
-    async dismiss(version) { download(version); dismissed = version; onChange(); await save({ version }); },
+    async dismiss(version) {
+      download(version);
+      try { await save({ version }); }
+      catch { throw Error('Frondose could not save your update preference.'); }
+      dismissed = version;
+      if (!closed) onChange();
+    },
     close() { closed = true; controller?.abort(); },
   };
 }
