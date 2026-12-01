@@ -1,6 +1,6 @@
 import {
   Import, ShieldKeyhole, ShieldPlus, ClipboardClock, ClipboardType, Languages, FolderCheck, Trash2, SpellCheck2,
-  FileClock, CircleFadingArrowUp, PanelsRightBottom, ArrowDownToLine, CircleArrowDown, ListEnd, BadgePlus,
+  FileClock, CircleFadingArrowUp, PanelsRightBottom, ArrowDownToLine, CircleArrowDown, ListEnd, BadgePlus, Download,
   GalleryVerticalEnd, BrainCircuit, MousePointerClick, AudioLines, TabletSmartphone, Container, GitCompare, FileScan,
   TextCursor, FolderInput, BringToFront, ListTree, GlobeLock, PanelTopClose, Pilcrow, SquareChevronRight, Paperclip,
   Kanban, ListCheck, MessageSquareQuote, AlarmClockCheck, AppWindowMac, FolderSync, GitGraph,
@@ -15,6 +15,7 @@ import { DOC_AI_ARTICLE_ICONS } from './docs-ai-icons.js';
 // Explicit editorial choices: each article keeps its own semantic visual identity.
 // Named imports keep unused library geometry out of the Docs bundle.
 export const DOC_ARTICLE_ICONS = Object.freeze({
+  'public-mac-update-notices':{iconName:'Download',iconNode:Download},
   'work-plan-and-first-run':{iconName:'Rows3',iconNode:Rows3},
   'dated-support-logs':{iconName:'ClipboardType',iconNode:ClipboardType},
   'organized-frond-menu':{iconName:'ListCollapse',iconNode:ListCollapse},

@@ -1,5 +1,7 @@
 .native-update-prompt,.native-update-compact{position:fixed;right:16px;bottom:16px;z-index:60;max-width:calc(100vw - 32px);color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 44px #0005;animation:native-update-in 200ms cubic-bezier(.2,.8,.2,1)}
 .native-update-prompt{width:420px;padding:18px;line-height:1.5}
+/* Both notices use the lower-right corner. Do not raise the update above dialogs. */
+body:has(.native-update-prompt:not(.is-leaving)) .workspace-help-tip{visibility:hidden}
 .native-update-prompt header{display:flex;align-items:center;gap:10px}.native-update-prompt header>svg{width:20px;height:20px;flex-shrink:0}.native-update-prompt header strong{flex:1;min-width:0;overflow-wrap:anywhere}.native-update-prompt header .icon-button{flex-shrink:0}
 .native-update-prompt p,.native-update-body p,.native-update-settings p{color:var(--muted);margin:10px 0;line-height:1.6}
 .native-update-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:16px}.native-update-actions .button{min-width:0}

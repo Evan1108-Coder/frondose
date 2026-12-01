@@ -7,10 +7,11 @@ const { createUpdateStorage } = require('./update-storage.cjs');
 const { createLocalAdapter } = require('./local-update.cjs');
 const { blocked, cleanBlockers, leaseBlockers, rendererKinds } = require('./update-blockers.cjs');
 const { createUpdateCleanup } = require('./update-cleanup.cjs');
+const { createPublicUpdateNotice } = require('./public-update-notice.cjs');
 
 // Only immutable, owner-provisioned packaging configuration selects a feed.
 // No renderer URL, GH_TOKEN, Orca endpoint or caller-supplied executable is used.
-async function createNativeUpdater({ app, origin, window: getWindow, browserHost: getBrowserHost, ownsServer = () => false, terminalTargets = () => [], powerMonitor, onPhase = () => {}, config = require('./release-config.json') }) {
+async function createNativeUpdater({ app, origin, window: getWindow, browserHost: getBrowserHost, ownsServer = () => false, terminalTargets = () => [], powerMonitor, onPhase = () => {}, publicNotices = true, config = require('./release-config.json') }) {
   let configured = false, validConfig = true, reason = 'Automatic updates are not configured for this build.', settings;
   try { settings = releaseConfiguration(config); }
   catch { validConfig = false; settings = releaseConfiguration(); reason = 'The packaged release configuration is invalid. No update requests will be made.'; }
@@ -99,9 +100,13 @@ async function createNativeUpdater({ app, origin, window: getWindow, browserHost
   const targets = () => [...terminalTargets(), ...(getBrowserHost()?.updaterBlankPageTargets?.() || [])];
   const cleanup = createUpdateCleanup({ targets });
   let cleanupBusy = false;
+  let publicStartup, publicTimer;
+  const publicNotice = validConfig && !settings.feedUrl && config.publicMacNotices === true && publicNotices && app.isPackaged && app.getVersion() !== '0.0.0' && process.platform === 'darwin' && ['arm64', 'x64'].includes(process.arch)
+    ? createPublicUpdateNotice({ installed: app.getVersion(), arch: process.arch, ...createUpdateStorage(app.getPath('userData'), { publicNotice: true }), onChange: () => send('update-state', state()) })
+    : null;
   const state = () => {
     const snapshot = service.snapshot();
-    return { ...snapshot, platform: process.platform, native: true, downloadsAvailable: Boolean(settings.downloadsUrl), canCleanup: snapshot.phase === 'blocked' && ownsServer() && targets().length > 0 };
+    return { ...snapshot, publicNotice: publicNotice?.snapshot() ?? null, platform: process.platform, native: true, downloadsAvailable: Boolean(settings.downloadsUrl), canCleanup: snapshot.phase === 'blocked' && ownsServer() && targets().length > 0 };
   };
   service.onState(value => {
     const changed = value.phase !== lastState?.phase;
@@ -109,8 +114,9 @@ async function createNativeUpdater({ app, origin, window: getWindow, browserHost
     if (changed) onPhase(value.phase);
     send('update-state', state());
   });
-  await service.init();
-  const resumed = () => { void service.tick({ resumed: true }); };
+  await Promise.all([service.init(), publicNotice?.init()]);
+  const checkPublicIfStale = () => { void publicNotice?.check({ ifStale: true }); };
+  const resumed = () => { void service.tick({ resumed: true }); checkPublicIfStale(); };
   powerMonitor.on('resume', resumed);
   let localFingerprint, polling = false;
   async function pollLocal() {
@@ -142,15 +148,25 @@ async function createNativeUpdater({ app, origin, window: getWindow, browserHost
           return { result, state: state() };
         } finally { cleanupBusy = false; }
       }
-      if (payload?.operation === 'check') { cleanup.clear(); await service.check(); return state(); }
+      if (payload?.operation === 'check') { cleanup.clear(); await Promise.all([service.check(), publicNotice?.check()]); return state(); }
+      if (payload?.operation === 'public-dismiss' && publicNotice) { await publicNotice.dismiss(payload.version); return state(); }
+      if (payload?.operation === 'public-download' && publicNotice) return { url: publicNotice.download(payload.version) };
       if (payload?.operation === 'choose') { cleanup.clear(); await service.choose(payload.choice, payload.version); return state(); }
       if (payload?.operation === 'downloads' && settings.downloadsUrl) return { url: settings.downloadsUrl };
       throw Error('Unsupported update operation.');
     },
     safety(payload) { if (safetyRequest && payload?.nonce === safetyRequest.nonce) safetyRequest.finish(payload); return { received: true }; },
     critical() { return ['preparing', 'installing'].includes(lastState?.phase); },
-    start() { send('update-state', state()); if (local) void pollLocal(); else if (configured) void service.check(); },
-    close() { cleanup.clear(); clearInterval(timer); powerMonitor.removeListener('resume', resumed); service.close(); },
+    start() {
+      send('update-state', state());
+      if (local) void pollLocal(); else if (configured) void service.check();
+      if (publicNotice && !publicStartup) {
+        publicStartup = setTimeout(checkPublicIfStale, 5000); publicStartup.unref?.();
+        // Check for staleness on a short timer, so manual and wake checks also reset the six-hour window.
+        publicTimer = setInterval(checkPublicIfStale, 60_000); publicTimer.unref?.();
+      }
+    },
+    close() { cleanup.clear(); clearInterval(timer); clearTimeout(publicStartup); clearInterval(publicTimer); publicNotice?.close(); powerMonitor.removeListener('resume', resumed); service.close(); },
   };
 }
 module.exports = { createNativeUpdater };
