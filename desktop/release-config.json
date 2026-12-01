@@ -1,6 +1,7 @@
 {
   "feedUrl": null,
   "downloadsUrl": null,
+  "publicMacNotices": true,
   "macTeamId": null,
   "windowsPublisherName": null
 }
