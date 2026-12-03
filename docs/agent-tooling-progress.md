@@ -1,4 +1,4 @@
-# Agent tooling: December 3 development notes
+# Agent tooling: December 3–4 development notes
 
 This is a source checkpoint, not a published release or installer. Use the
 existing workspace surfaces rather than adding a generic tab per capability.
@@ -14,6 +14,9 @@ and environments are outside this batch.
   In Progress and Finished with its exact version. All writes require an
   explicit `--apply`. `--dry-run` prints the plan without calling the server,
   and `commands --json` provides a machine-readable command catalog.
+- **Bash and Zsh completion (December 4):** generate and source a shell
+  adapter for command names, flags, and fixed values. No installation,
+  network access, shell-profile edits, or private workspace suggestions.
 - **Live refresh:** when the local CLI saves a supported record, the open
   workspace synchronizes through the existing workspace store and visible To Do
   boards fetch their current scope. The loopback change indicator contains no
@@ -27,7 +30,7 @@ and environments are outside this batch.
 
 ## Remaining parity work
 
-- CLI command coverage, install-to-PATH and shell completions; native provider
+- CLI command coverage, install-to-PATH and completions for other shells; native provider
   setup/sign-in/presets; broader provider history and usage/diagnostics.
 - Provider profiles and account switching; session attention and trustworthy
   activity, resource and pause/hibernate controls.

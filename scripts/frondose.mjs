@@ -54,6 +54,76 @@ export const commandCatalog = () => commands.map(command => ({ name: command.nam
   writes: Boolean(command.write), options: Object.entries(optionsFor(command)).map(([name, field]) => ({ name: `--${name}`,
     description: field.description, required: requiredFor(command).includes(name), ...(field.values && { values: field.values }) })) }));
 
+const completionShells = ['bash', 'zsh'];
+const commandGroups = [...new Set(commands.map(command => command.name.split(' ')[0]))];
+const localCommands = ['help', 'commands', 'completion'];
+
+// Completion never calls the app or reads workspace records.
+export function completionCandidates(args) {
+  if (args.length > 80) return [];
+  const prefix = args.at(-1) || '';
+  const prior = args.slice(0, -1);
+  const matches = list => list.filter(item => item.startsWith(prefix));
+  if (!prior.length) return matches([...commandGroups, ...localCommands]);
+  if (prior[0] === 'completion') return prior.length === 1 ? matches(completionShells) : [];
+  if (['help', 'commands'].includes(prior[0])) return prior.length === 1 ? matches(['--json']) : [];
+  if (prior.length === 1) return matches(commands.filter(command => command.name.startsWith(prior[0] + ' ')).map(command => command.name.split(' ')[1]));
+  const command = commands.find(item => item.name === prior[0] + ' ' + prior[1]);
+  if (!command) return [];
+  const rules = optionsFor(command), used = new Set();
+  let expecting = null;
+  for (const word of prior.slice(2)) {
+    if (expecting) {
+      // Bash can split an attached value into flag, equals, and value.
+      if (word !== '=') expecting = null;
+      continue;
+    }
+    if (!word.startsWith('--')) return [];
+    const [name, ...attached] = word.slice(2).split('=');
+    if (!Object.hasOwn(rules, name) || used.has(name)) return [];
+    used.add(name);
+    if (!rules[name].boolean && !attached.length) expecting = name;
+  }
+  if (expecting) return matches(rules[expecting].values || []);
+  const equal = /^--([a-z-]+)=(.*)$/.exec(prefix);
+  if (equal) {
+    const [, name, value] = equal;
+    if (!Object.hasOwn(rules, name) || used.has(name)) return [];
+    return (rules[name].values || []).filter(item => item.startsWith(value)).map(item => '--' + name + '=' + item);
+  }
+  return matches(Object.keys(rules).filter(name => !used.has(name)
+    && !(name === 'apply' && used.has('dry-run')) && !(name === 'dry-run' && used.has('apply')))
+    .map(name => '--' + name));
+}
+
+const completionScripts = {
+  bash: [
+    '# Frondose completion for Bash; source after defining the frondose command.',
+    '_frondose_bash_complete() {',
+    '  local candidate suggestions',
+    '  COMPREPLY=()',
+    '  suggestions=$(frondose __complete "${COMP_WORDS[@]:1:COMP_CWORD-1}" "${COMP_WORDS[COMP_CWORD]-}") || return 0',
+    '  [[ -n $suggestions ]] || return 0',
+    '  while IFS= read -r candidate; do',
+    '    COMPREPLY[${#COMPREPLY[@]}]=$candidate',
+    '  done <<< "$suggestions"',
+    '}',
+    'complete -F _frondose_bash_complete frondose',
+  ].join('\n'),
+  zsh: [
+    '# Frondose completion for Zsh; source after compinit and defining the frondose command.',
+    '_frondose_zsh_complete() {',
+    '  local suggestions',
+    '  local -a candidates',
+    '  suggestions=$(frondose __complete "${words[@]:1:$((CURRENT - 2))}" "${PREFIX-${words[CURRENT]}}") || return 0',
+    '  [[ -n $suggestions ]] || return 0',
+    '  candidates=("${(@f)suggestions}")',
+    '  compadd -U -- "${candidates[@]}"',
+    '}',
+    'compdef _frondose_zsh_complete frondose',
+  ].join('\n'),
+};
+
 function validatePort(value) {
   if (!/^\d{1,5}$/.test(String(value)) || Number(value) < 1 || Number(value) > 65535) throw problem('Choose a local port between 1 and 65535.');
   return Number(value);
@@ -118,6 +188,11 @@ const detail = item => ({ ...summary(item), ...Object.fromEntries(
 ) });
 
 export async function runFrondoseCli(args, { fetcher = globalThis.fetch } = {}) {
+  if (args[0] === '__complete') return { completion: completionCandidates(args.slice(1)).join('\n') };
+  if (args[0] === 'completion') {
+    if (args.length !== 2 || !Object.hasOwn(completionScripts, args[1])) throw problem('Use frondose completion bash or frondose completion zsh.');
+    return { completion: completionScripts[args[1]] };
+  }
   if (!args.length || ['help', '--help', 'commands'].includes(args[0])) {
     if (args.length === 1 || !args.length || (args.length === 2 && args[1] === '--json')) return { commands: commandCatalog() };
     throw problem('Use frondose help or frondose commands --json.');
@@ -155,9 +230,11 @@ export async function runFrondoseCli(args, { fetcher = globalThis.fetch } = {}) 
 
 const printable = value => String(value).replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, ' ');
 function print(result, json) {
+  if (Object.hasOwn(result, 'completion')) return result.completion;
   if (json || result.dry_run || result.item) return JSON.stringify(result, null, 2);
   if (result.commands) return ['Frondose · local workspace CLI', '', ...result.commands.map(command => `${command.name.padEnd(18)} ${command.description}`),
-    '', 'Run commands --json for flags. Writes require --dry-run or --apply.'].join('\n');
+    '', 'Run commands --json for flags, or completion bash|zsh for shell setup.',
+    'Writes require --dry-run or --apply.'].join('\n');
   return result.items.length ? result.items.map(item => [item.id, item.title || item.name, item.status, item.version && `v${item.version}`].filter(Boolean).map(printable).join('  ')).join('\n') : 'No matching records.';
 }
 

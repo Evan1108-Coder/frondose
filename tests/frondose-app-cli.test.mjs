@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,12 +8,45 @@ import { once } from 'node:events';
 import { promisify } from 'node:util';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { runFrondoseCli } from '../scripts/frondose.mjs';
+import { completionCandidates, runFrondoseCli } from '../scripts/frondose.mjs';
 import { createFrondoseStore } from '../src/data/frondoseStore.js';
 import { createLocalApi } from '../server/local-api.mjs';
 
 const script = fileURLToPath(new URL('../scripts/frondose.mjs', import.meta.url));
 const exec = promisify(execFile);
+
+test('CLI completion is offline, follows the catalog, and never suggests a contradictory write flag', async () => {
+  const fetcher = () => assert.fail('completion contacted the host');
+  assert.deepEqual(completionCandidates(['wo']), ['workspace']);
+  assert.deepEqual(completionCandidates(['workspace', '']), ['list']);
+  assert.deepEqual(completionCandidates(['todo', 'move', '--status', 'f']), ['finished']);
+  assert.deepEqual(completionCandidates(['todo', 'move', '--status', '=', 'i']), ['in-progress']);
+  assert.deepEqual(completionCandidates(['todo', 'move', '--status=f']), ['--status=finished']);
+  assert.deepEqual(completionCandidates(['todo', 'create', '--title', '']), []);
+  assert.deepEqual(completionCandidates(['route', 'create', '--dry-run', '--a']), ['--area']);
+  assert.deepEqual(completionCandidates(['route', 'create', '--area', 'some-area', '--a']), ['--apply']);
+  assert.deepEqual(completionCandidates(['route', 'create', '--unknown', '--']), []);
+  assert.deepEqual(await runFrondoseCli(['__complete', 'completion', 'z'], { fetcher }), { completion: 'zsh' });
+  assert.match((await runFrondoseCli(['completion', 'bash'], { fetcher })).completion, /complete -F _frondose_bash_complete frondose/);
+  await assert.rejects(runFrondoseCli(['completion', 'sh;anything'], { fetcher }), /completion bash or frondose completion zsh/);
+});
+
+for (const shell of ['bash', 'zsh']) test(`generated ${shell} adapter passes quoted words and returns suggestions`, async t => {
+  const executable = '/bin/' + shell;
+  try { await access(executable); } catch { return t.skip('Shell not installed on this test host'); }
+  const directory = await mkdtemp(join(tmpdir(), 'frondose-cli-completion-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const scriptFile = join(directory, 'completion.' + shell);
+  await writeFile(scriptFile, (await runFrondoseCli(['completion', shell])).completion + '\n', { mode: 0o600 });
+  const setup = 'frondose() { "$FRONDOSE_TEST_NODE" "$FRONDOSE_TEST_SCRIPT" "$@"; }; ';
+  const adapter = shell === 'bash'
+    ? 'source "$FRONDOSE_TEST_COMPLETION"; COMP_WORDS=(frondose todo create --title "with spaces" --priority u); COMP_CWORD=6; _frondose_bash_complete; printf "%s\\n" "${COMPREPLY[@]}"; COMP_WORDS=(frondose workspace); COMP_CWORD=2; _frondose_bash_complete; printf "%s\\n" "${COMPREPLY[@]}"'
+    : 'compdef() { :; }; compadd() { shift 2; printf "%s\\n" "$@"; }; source "$FRONDOSE_TEST_COMPLETION"; words=(frondose todo create --title "with spaces" --priority u); CURRENT=7; _frondose_zsh_complete; words=(frondose workspace); CURRENT=3; _frondose_zsh_complete';
+  const result = await exec(executable, shell === 'bash' ? ['--noprofile', '--norc', '-c', setup + adapter] : ['-f', '-c', setup + adapter],
+    { env: { PATH: process.env.PATH || '', FRONDOSE_TEST_NODE: process.execPath, FRONDOSE_TEST_SCRIPT: script, FRONDOSE_TEST_COMPLETION: scriptFile }, timeout: 5000 });
+  assert.equal(result.stderr, '');
+  assert.deepEqual(result.stdout.trim().split(/\r?\n/), ['urgent-important', 'urgent', 'list']);
+});
 
 test('help and preview do not read or write the host, and a write requires an explicit choice', async () => {
   const fetcher = () => assert.fail('preview contacted the host');

@@ -15,6 +15,10 @@ export const DOC_LOCAL = [
         'Try route create --workspace WORKSPACE_ID --title "Review launch notes" --dry-run. This shows the payload without contacting the host; it does not validate that references exist. Replace --dry-run with --apply to ask the running app to validate and save it.',
         'Use todo list to get a To Do version, then use todo move --workspace WORKSPACE_ID --id TODO_ID --version VERSION --status finished --apply. A stale version is rejected instead of overwriting newer work. The workspace and visible boards refresh without a reload.',
       ] },
+      { id: 'completion', title: 'Turn on tab completion', paragraphs: [
+        'Bash and Zsh can complete command names, flags, and fixed choices. First define a shell function named frondose pointing at the downloaded script, for example: frondose() { node "/path/to/frondose.mjs" "$@"; }',
+        'Run frondose completion bash > frondose-completion.sh (or use zsh instead of bash). Source that file from your shell, after compinit in Zsh. To keep completion enabled across sessions, add your function and source line to your shell’s startup file yourself. Suggestions work offline and do not include private workspace IDs or names.',
+      ] },
       { id: 'limits', title: 'Local authority and retry safety', paragraphs: [
         'Use the CLI as the local OS user. It has no cloud sign-in, remote connection, agent execution, Git writes, or deletion commands. Give it only to local tools you trust; the CLI is not an isolation boundary for processes running under your OS account.',
         'After an unconfirmed write, list records before retrying. To Do commands also accept an optional --request-id; rerun with the same key and exact arguments to avoid a duplicate operation. Project and Route creation have no retry key.',
