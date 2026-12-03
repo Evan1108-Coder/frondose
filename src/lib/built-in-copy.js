@@ -11,6 +11,7 @@ export function localizeBuiltInDoc(record,language){
     ...(record.sections?{sections:record.sections.map(section=>({...section,
       title:t(section.title),note:t(section.note),paragraphs:section.paragraphs?.map(t),
       steps:section.steps?.map(t),bullets:section.bullets?.map(t),
+      ...(section.download ? { download: { ...section.download, label: t(section.download.label) } } : {}),
     }))}:{}),
   };
 }

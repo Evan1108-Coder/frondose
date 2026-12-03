@@ -575,6 +575,8 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
   dataDir ||= integrationOptions.env.FRONDOSE_DATA_DIR;
   const deployment = (testSupport?.createDeploymentPolicy ?? createDeploymentPolicy)(integrationOptions.env);
   const product = createLocalProductPolicy({ mode: productMode, hosted: deployment.hosted });
+  const cliSyncInstance = randomUUID();
+  let cliSyncRevision = 0;
   const externalConnectionsPaused = deployment.hosted || integrationOptions.externalConnectionsPaused !== false;
   let store = createDatabase(dataDir, { seedMode });
   let identity, governance, access, connectionPlatform, aiConnections, copilotBridge, hostedCopilot, runnerConnections, agentRunnerSettings;
@@ -1597,7 +1599,26 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
       }
       const actor = requestActor(req);
       product.checkOwner(actor);
-      Object.assign(changeContext.getStore(), { actor, recordActivity: product.local && actor?.id === 'local-owner' ? recordActivity : undefined, source: path.startsWith('/agent-actions/') ? 'Approved agent proposal' : 'Frondose' });
+      const cliWrite = product.local && actor?.id === 'local-owner'
+        && req.headers['x-frondose-client'] === 'app-cli-v1' && req.method === 'POST'
+        && ['/projects', '/tasks', '/local-todos', '/local-todos/move'].includes(path);
+      // The client tag is for attribution and refresh only. It grants no
+      // authority and does not bypass the update gate or collection validation.
+      if (cliWrite) res.once('finish', () => { if (res.statusCode < 300) cliSyncRevision++; });
+      Object.assign(changeContext.getStore(), { actor, recordActivity: product.local && actor?.id === 'local-owner' ? recordActivity : undefined, source: path.startsWith('/agent-actions/') ? 'Approved agent proposal' : cliWrite ? 'Frondose CLI' : 'Frondose' });
+      if (path === '/cli-sync' && req.method === 'GET' && product.local && actor?.id === 'local-owner') {
+        return send(res, 200, { instance: cliSyncInstance, revision: cliSyncRevision });
+      }
+      if (path === '/cli-download' && req.method === 'GET' && product.local && actor?.id === 'local-owner') {
+        // This path is fixed to the app's static, dependency-free CLI source,
+        // never a caller-supplied path or a generated credential.
+        const source = readFileSync(new URL('../scripts/frondose.mjs', import.meta.url));
+        res.setHeader('Content-Type', 'application/octet-stream');
+        res.setHeader('Content-Disposition', 'attachment; filename="frondose.mjs"');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(source);
+        return;
+      }
       if (path === '/support-logs' && req.method === 'GET') {
         if (!product.local) return fail(res, 404, 'not_found', 'Support logs are local-only.');
         res.setHeader('Cache-Control', 'no-store');
@@ -1991,7 +2012,7 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
       if (await featureRoute({ db, req, res, path, url, readBody, send, snapshot, actor, allowed: access.allowed })) return;
       if (req.method === 'POST' && path === '/import') return send(res, 201, { result: importWorkspace(db, await readBody(req, 25_000_000), TABLE_CONFIG, normalizeInput, dbValue, validateCustomFields), bootstrap: snapshot(db) });
       if (req.method === 'GET' && (path === '/bootstrap' || path === '/snapshot')) return send(res, 200, snapshot(db));
-      if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, localOnly: !deployment.hosted, database: 'ready', ...(product.local ? { product: product.descriptor } : {}) });
+      if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, localOnly: !deployment.hosted, database: 'ready', ...(product.local ? { product: product.descriptor, appCli: 1 } : {}) });
       if (req.method === 'GET' && path === '/export') {
         const data = snapshot(db);
         const workspaceId = url.searchParams.get('workspace_id');

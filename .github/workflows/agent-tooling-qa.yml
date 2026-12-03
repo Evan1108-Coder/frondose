@@ -1,0 +1,51 @@
+name: Agent tooling QA
+
+on:
+  push:
+    branches: [testing-agent-tooling]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Mac Apple Silicon
+            runner: macos-15
+          - target: Mac Intel
+            runner: macos-15-intel
+          - target: Windows
+            runner: windows-latest
+          - target: Linux
+            runner: ubuntu-22.04
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      FRONDOSE_DESKTOP_NO_ACCOUNT_READS: '1'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build the app
+        run: npm run build
+      - name: Run regression tests
+        run: npm test -- --test-concurrency=4 --test-timeout=180000
+      - name: Verify Sites output
+        run: npm run test:sites
+      - name: Package the Mac QA build without publishing
+        if: runner.os == 'macOS'
+        run: npm run desktop:pack
+      - name: Smoke-test the packaged Mac app
+        if: runner.os == 'macOS'
+        run: node scripts/desktop-smoke.mjs --packaged

@@ -38,6 +38,9 @@ export function createFrondoseStore(api) {
   let eventsPromise = null;
   let mutationQueue = Promise.resolve();
   let pollTimer = null;
+  let lastEventPoll = 0;
+  let cliCursor = null;
+  let cliSyncAvailable = true;
   const listeners = new Set();
   const optimistic = new Map();
 
@@ -57,11 +60,34 @@ export function createFrondoseStore(api) {
     clearPoll();
     if (!listeners.size || !canonicalData || globalThis.document?.hidden) return;
     const active = canonicalData.runs?.some((run) => ACTIVE_RUN_STATUSES.has(run.status));
+    const wait = active ? 2_500 : 20_000;
+    const checkCli = cliSyncAvailable && api.cliSync && canonicalData.meta?.product?.edition === 'local';
     pollTimer = globalThis.setTimeout(async () => {
-      await refreshEvents();
+      if (checkCli) await refreshCliChanges();
+      if (Date.now() - lastEventPoll >= wait) await refreshEvents();
       schedulePoll();
-    }, active ? 2_500 : 20_000);
+    }, checkCli ? 2_000 : wait);
     pollTimer.unref?.();
+  }
+
+  async function refreshCliChanges() {
+    if (snapshot.pendingMutations) return;
+    try {
+      const { result } = await api.cliSync();
+      if (!Number.isSafeInteger(result?.revision) || typeof result?.instance !== 'string') return;
+      const changed = cliCursor ? cliCursor.instance !== result.instance || cliCursor.revision !== result.revision : result.revision > 0;
+      if (!changed) { cliCursor = result; return; }
+      if (snapshot.pendingMutations) return;
+      const beforeRefresh = revision;
+      const refreshed = await refreshEvents();
+      if (refreshed !== null && beforeRefresh === revision && !snapshot.pendingMutations) {
+        cliCursor = result;
+        globalThis.window?.dispatchEvent(new Event('frondose:external-todos-changed'));
+      }
+    } catch (error) {
+      // Older local hosts continue using the ordinary refresh cadence.
+      if ([404, 410].includes(error?.status)) cliSyncAvailable = false;
+    }
   }
 
   async function readBootstrap({ quiet = false, authoritative = false } = {}) {
@@ -99,6 +125,7 @@ export function createFrondoseStore(api) {
   async function refreshEvents() {
     if (!canonicalData || snapshot.pendingMutations) return null;
     if (eventsPromise) return eventsPromise;
+    lastEventPoll = Date.now();
     const requestedRevision = revision;
     const requestedReadId = ++readRequestId;
     eventsPromise = (async () => {

@@ -192,12 +192,15 @@ export function createLocalSessionHistoryService({ dataDir, roots, env = process
     if (!settings.enabled) throw problem('Enable local history search first.', 'history_disabled', 409);
     if (input.provider && !LOCAL_SESSION_HISTORY_PROVIDERS.some(provider => provider.id === input.provider)) throw problem('Search history currently supports Codex and Claude Code only.', 'history_provider_unavailable', 409);
     if (typeof input.q !== 'undefined' && (typeof input.q !== 'string' || input.q.length > 180)) throw problem('Use a search of at most 180 characters.');
+    const archive = input.archive ?? 'any';
+    if (!['any', 'active', 'archived'].includes(archive) || (archive === 'archived' && scope.scope !== 'all')) throw problem('Choose All local sessions to search archives.');
     const query = (input.q || '').trim().toLowerCase(), terms = query.split(/\s+/).filter(Boolean).slice(0, 8), offset = Number(input.offset || 0);
     if (!Number.isInteger(offset) || offset < 0 || offset > LIMITS.records) throw problem('Invalid history page.');
     const index = indexes.get(scope.key);
     if (!index || index.epoch !== settings.epoch || index.scope.version !== scope.version || index.scope.root !== scope.root) return { items: [], needsRefresh: true, limited: false, total: 0 };
     const items = []; let changed = false;
     for (const record of [...index.records].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+      if ((archive === 'active' && record.archived) || (archive === 'archived' && !record.archived)) continue;
       if (input.provider && record.providerId !== input.provider || !terms.every(term => `${record.title}\n${record.content}`.toLowerCase().includes(term))) continue;
       try { await sourceSafe(record.sourceRoot, record.file); const info = await lstat(record.file, { bigint: true }); if (!info.isFile() || info.nlink !== 1n || stamp(info) !== record.stamp) { changed = true; continue; } } catch { changed = true; continue; }
       const lower = record.content.toLowerCase(), match = terms.length ? Math.max(0, lower.indexOf(terms[0])) : 0, start = Math.max(0, match - 70);
@@ -206,7 +209,11 @@ export function createLocalSessionHistoryService({ dataDir, roots, env = process
     }
     const fresh = await preferences(), freshScope = await scopeFor(workspaceId, actor, input, fresh);
     if (!fresh.enabled || fresh.epoch !== settings.epoch || freshScope.root !== scope.root || freshScope.version !== scope.version) throw problem('History access or the directory changed. Search again.', 'history_scope_changed', 409);
-    return { items: items.slice(offset, offset + LIMITS.results), total: items.length, nextOffset: items.length > offset + LIMITS.results ? offset + LIMITS.results : null, needsRefresh: changed, limited: index.limited, updatedAt: index.updatedAt };
+    const pageOffset = Math.min(offset, Math.floor(Math.max(0, items.length - 1) / LIMITS.results) * LIMITS.results);
+    return { items: items.slice(pageOffset, pageOffset + LIMITS.results), total: items.length, offset: pageOffset,
+      previousOffset: pageOffset > 0 ? Math.max(0, pageOffset - LIMITS.results) : null,
+      nextOffset: items.length > pageOffset + LIMITS.results ? pageOffset + LIMITS.results : null,
+      needsRefresh: changed, limited: index.limited, updatedAt: index.updatedAt };
   }
   async function resolveResume({ workspaceId, projectId = null, providerId, historyResultId, actor }) {
     const settings = await preferences(), summary = await authorize(workspaceId, actor);

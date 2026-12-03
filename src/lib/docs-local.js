@@ -1,5 +1,27 @@
 export const DOC_LOCAL = [
   {
+    id: 'frondose-app-cli',
+    group: 'workspace',
+    title: 'Frondose workspace CLI',
+    description: 'Inspect local workspace records and make reviewed planning changes from a terminal.',
+    related: ['local-cli-workspace', 'to-do-list', 'workspace-activity'],
+    sections: [
+      { id: 'start', title: 'Connect to the running app', paragraphs: [
+        'Download the CLI script below and run node frondose.mjs help from the folder where you saved it. You need Node 22.17 or later. From a source checkout, use npm run cli -- help. This command is separate from opening an AI provider CLI and does not send prompts or change your shell PATH.',
+        'Open the matching Frondose app or local host first. The CLI only connects to this machine, defaults to port 4174, and accepts --port for an isolated local instance. Run workspace list and copy its exact ID; the CLI does not guess from your current directory.',
+      ], download: { url: '/api/cli-download', label: 'Download CLI script' } },
+      { id: 'plan', title: 'Read, preview, and apply', paragraphs: [
+        'List Areas, projects, Routes, To Dos and documents with their list commands. Use --workspace with the exact ID and --json to pass stable IDs to other tools. The show command reads one selected project, Route, To Do, or document via its exact --id.',
+        'Try route create --workspace WORKSPACE_ID --title "Review launch notes" --dry-run. This shows the payload without contacting the host; it does not validate that references exist. Replace --dry-run with --apply to ask the running app to validate and save it.',
+        'Use todo list to get a To Do version, then use todo move --workspace WORKSPACE_ID --id TODO_ID --version VERSION --status finished --apply. A stale version is rejected instead of overwriting newer work. The workspace and visible boards refresh without a reload.',
+      ] },
+      { id: 'limits', title: 'Local authority and retry safety', paragraphs: [
+        'Use the CLI as the local OS user. It has no cloud sign-in, remote connection, agent execution, Git writes, or deletion commands. Give it only to local tools you trust; the CLI is not an isolation boundary for processes running under your OS account.',
+        'After an unconfirmed write, list records before retrying. To Do commands also accept an optional --request-id; rerun with the same key and exact arguments to avoid a duplicate operation. Project and Route creation have no retry key.',
+      ] },
+    ],
+  },
+  {
     id: 'interface-languages',
     group: 'getting-started',
     title: 'Choose an interface language',

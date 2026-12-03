@@ -107,7 +107,7 @@ export function localDocsCatalog(groups, articles, data) {
     if (originals.has(id)) selected.push({ id, group, title, description, sections, ...(appLink ? { appLink } : {}), related: ['local-frondose'], localWorkspaceGuide: true });
   }
   for (const article of articles) {
-    if (['workspace-activity', 'interface-languages'].includes(article.id)) selected.push({ ...article, localWorkspaceGuide: true });
+    if (['workspace-activity', 'interface-languages', 'frondose-app-cli'].includes(article.id)) selected.push({ ...article, localWorkspaceGuide: true });
     if (SAFE_IDS.has(article.id)) selected.push({ ...article, image: undefined, related: [] });
     if (article.id.startsWith('computer-') && article.runnerProvider) selected.push(nativeCliGuide(article));
   }

@@ -44,7 +44,7 @@ test('workspace switches, denied scopes and newer queries reset stale visible re
   assert.match(source, /setResult\(null\); setSearching\(false\); setSearchError\(null\);\s*if \(!settings\?\.enabled/);
   assert.match(source, /scope === 'all' && !settings\.allowAll\) setScope\('workspace'\)/);
   assert.match(source, /if \(state\.isCurrent\(ticket\)\) \{ setResult\(next\); setSearchError\(null\); \}/);
-  assert.match(source, /if \(next && state\.isActive\(\)\) setRevision/);
+  assert.match(source, /if \(next && state\.isActive\(\)\) \{\s*setOffset\(0\);\s*setRevision\(value => value \+ 1\);?\s*\}/);
   assert.match(source, /settingsBusy: busy, change/);
   assert.doesNotMatch(source, /settings, busy, change/);
   assert.match(source, /settings\?\.generation/);
