@@ -62,11 +62,16 @@ function inputLine(state, columns) {
   if (columns === 1) return '|';
   const before = segments(state.filter.slice(0, state.cursor)).map(({ segment }) => cell(segment));
   const after = segments(state.filter.slice(state.cursor)).map(({ segment }) => cell(segment));
-  let remain = columns - label.length - 1;
+  // Keep the glyph just after the caret visible even if the left context is
+  // long. Leave extra room in tight panes: ConPTY can consume an extra cell
+  // when combining accents next to a boundary.
+  let remain = columns - label.length - 1 - (columns >= 8 && columns < 16 ? 2 : 0);
+  const firstAfter = after[0]?.width ?? 0;
+  const reserve = firstAfter <= remain ? firstAfter : 0;
   let left = '', right = '';
   for (let index = before.length - 1; index >= 0; index--) {
     const value = before[index];
-    if (value.width > remain) break;
+    if (value.width > remain - reserve) break;
     left = value.text + left;
     remain -= value.width;
   }
