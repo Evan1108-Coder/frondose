@@ -8,7 +8,8 @@ const moduleUrl = new URL('../scripts/frondose-tui.mjs', import.meta.url).href;
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = `import {runFrondoseDashboard} from ${JSON.stringify(moduleUrl)};
 await runFrondoseDashboard({refreshMs:0,load:async()=>({workspace:'PTY Fixture',routes:[{id:'r1',title:'Ready to review',status:'ready'}],todos:[]})});
-console.log('PTY_CLEAN_EXIT');`;
+if(process.stdin.isRaw) throw new Error('Dashboard left the real terminal in raw mode');
+await new Promise((resolve,reject)=>process.stdout.write('PTY_CLEAN_EXIT\\n',error=>error?reject(error):resolve()));`;
 
 test('real PTY preserves a Unicode draft and caret through narrow and short resizes', { timeout: 25_000 }, async t => {
   const pty = spawn(process.execPath, ['--input-type=module', '-e', fixture], {
@@ -51,7 +52,11 @@ test('real PTY preserves a Unicode draft and caret through narrow and short resi
   await within(s => s.includes('Filter: 日本 é las|t'), 'wide view retained draft and caret');
   after(); pty.write('X');
   await within(s => s.includes('日本 é lasX|t'), 'typing after resize');
-  after(); pty.write('\x03');
-  await within(s => s.includes('PTY_CLEAN_EXIT') && exit !== undefined, 'restored terminal and exited');
+  after(); pty.write('\r');
+  await within(s => s.includes('/ filter'), 'submitted the filter');
+  after(); pty.write('q');
+  // ConPTY may suppress the last viewport update if the process exits during
+  // the alternate-screen switch. The child checks raw mode before exiting.
+  await within(s => exit !== undefined && (process.platform === 'win32' || s.includes('PTY_CLEAN_EXIT')), 'restored terminal and exited');
   assert.equal(exit.exitCode, 0);
 });
