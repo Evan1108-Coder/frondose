@@ -83,6 +83,7 @@ export function createFrondoseStore(api) {
       if (refreshed !== null && beforeRefresh === revision && !snapshot.pendingMutations) {
         cliCursor = result;
         globalThis.window?.dispatchEvent(new Event('frondose:external-todos-changed'));
+        globalThis.window?.dispatchEvent(new Event('frondose:external-work-plan-changed'));
       }
     } catch (error) {
       // Older local hosts continue using the ordinary refresh cadence.

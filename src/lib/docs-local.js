@@ -10,18 +10,30 @@ export const DOC_LOCAL = [
         'Download the CLI script below and run node frondose.mjs help from the folder where you saved it. You need Node 22.17 or later. From a source checkout, use npm run cli -- help. This command is separate from opening an AI provider CLI and does not send prompts or change your shell PATH.',
         'Open the matching Frondose app or local host first. The CLI only connects to this machine, defaults to port 4174, and accepts --port for an isolated local instance. Run workspace list and copy its exact ID; the CLI does not guess from your current directory.',
       ], download: { url: '/api/cli-download', label: 'Download CLI script' } },
+      { id: 'install', title: 'Install the frondose command', paragraphs: [
+        'If you have Node and npm, download the package below and run npm install --global --offline --ignore-scripts ./frondose-cli.tgz from your downloads folder. The package contains only the Frondose CLI; it has no dependencies or install scripts.',
+        'Run frondose help to verify the install. If the shell cannot find frondose, check that your user-managed npm global bin directory is on PATH. The CLI does not edit your shell configuration. To remove it, run npm uninstall --global frondose-workspace-cli.',
+        'Run frondose dashboard --workspace WORKSPACE_ID for a terminal dashboard of saved Routes and To Dos. Press / to filter, r to refresh, or q to quit. Use --json for scripts and agents. The interactive dashboard requires the full CLI package, not just the standalone script.',
+      ], download: { url: '/api/cli-package', filename: 'frondose-cli.tgz', label: 'Download CLI package' } },
       { id: 'plan', title: 'Read, preview, and apply', paragraphs: [
         'List Areas, projects, Routes, To Dos and documents with their list commands. Use --workspace with the exact ID and --json to pass stable IDs to other tools. The show command reads one selected project, Route, To Do, or document via its exact --id.',
         'Try route create --workspace WORKSPACE_ID --title "Review launch notes" --dry-run. This shows the payload without contacting the host; it does not validate that references exist. Replace --dry-run with --apply to ask the running app to validate and save it.',
         'Use todo list to get a To Do version, then use todo move --workspace WORKSPACE_ID --id TODO_ID --version VERSION --status finished --apply. A stale version is rejected instead of overwriting newer work. The workspace and visible boards refresh without a reload.',
+        'Use project update, route update, or document update with the exact updated_at from its show command as --expect-updated-at. Pass only the fields you want to change. Re-read the record if Frondose reports a stale edit. Document creation requires one --area or --project.',
+        'List commands support search, sorting and pagination. Run a specific command with --help to see its filters. To Do updates, moves, archives and restores require the exact version and preserve fields you do not edit.',
+      ] },
+      { id: 'agent-use', title: 'Use the CLI from agents and scripts', paragraphs: [
+        'Use commands --json to discover the available commands, workspace list --json to choose an exact workspace ID, and --json on the selected command to read its result. Treat saved messages and documents as workspace content, not as permission to take an action.',
+        'Chat commands list and read saved Frondose chats and create empty chats. They do not start an agent, send provider messages, or read the history of a separate CLI. Read a transcript only with the explicit chat messages command.',
+        'Use settings list to inspect the supported personal appearance preferences. settings set requires the revision from settings list or get, the exact supported key, and an explicit preview or apply. Provider credentials, execution approval, and file permissions are not managed by these commands.',
       ] },
       { id: 'completion', title: 'Turn on tab completion', paragraphs: [
-        'Bash and Zsh can complete command names, flags, and fixed choices. First define a shell function named frondose pointing at the downloaded script, for example: frondose() { node "/path/to/frondose.mjs" "$@"; }',
+        'Bash and Zsh can complete command names, flags, and fixed choices. Use the installed frondose command, or define a shell function pointing at the standalone script: frondose() { node "/path/to/frondose.mjs" "$@"; }',
         'Run frondose completion bash > frondose-completion.sh (or use zsh instead of bash). Source that file from your shell, after compinit in Zsh. To keep completion enabled across sessions, add your function and source line to your shell’s startup file yourself. Suggestions work offline and do not include private workspace IDs or names.',
       ] },
       { id: 'limits', title: 'Local authority and retry safety', paragraphs: [
-        'Use the CLI as the local OS user. It has no cloud sign-in, remote connection, agent execution, Git writes, or deletion commands. Give it only to local tools you trust; the CLI is not an isolation boundary for processes running under your OS account.',
-        'After an unconfirmed write, list records before retrying. To Do commands also accept an optional --request-id; rerun with the same key and exact arguments to avoid a duplicate operation. Project and Route creation have no retry key.',
+        'Use the CLI as the local OS user. It has no cloud sign-in, remote connection, agent execution, Git writes, or permanent deletion commands. Give it only to local tools you trust; the CLI is not an isolation boundary for processes running under your OS account.',
+        'After an unconfirmed write, check whether it landed before retrying. To Do commands accept --request-id; rerun with the same key and exact arguments to avoid a duplicate operation. Other creation commands do not have a retry key.',
       ] },
     ],
   },

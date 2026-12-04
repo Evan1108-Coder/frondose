@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { promisify } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { completionCandidates, runFrondoseCli } from '../scripts/frondose.mjs';
@@ -18,7 +19,7 @@ const exec = promisify(execFile);
 test('CLI completion is offline, follows the catalog, and never suggests a contradictory write flag', async () => {
   const fetcher = () => assert.fail('completion contacted the host');
   assert.deepEqual(completionCandidates(['wo']), ['workspace']);
-  assert.deepEqual(completionCandidates(['workspace', '']), ['list']);
+  assert.deepEqual(completionCandidates(['workspace', '']), ['list', 'show', 'create']);
   assert.deepEqual(completionCandidates(['todo', 'move', '--status', 'f']), ['finished']);
   assert.deepEqual(completionCandidates(['todo', 'move', '--status', '=', 'i']), ['in-progress']);
   assert.deepEqual(completionCandidates(['todo', 'move', '--status=f']), ['--status=finished']);
@@ -45,13 +46,16 @@ for (const shell of ['bash', 'zsh']) test(`generated ${shell} adapter passes quo
   const result = await exec(executable, shell === 'bash' ? ['--noprofile', '--norc', '-c', setup + adapter] : ['-f', '-c', setup + adapter],
     { env: { PATH: process.env.PATH || '', FRONDOSE_TEST_NODE: process.execPath, FRONDOSE_TEST_SCRIPT: script, FRONDOSE_TEST_COMPLETION: scriptFile }, timeout: 5000 });
   assert.equal(result.stderr, '');
-  assert.deepEqual(result.stdout.trim().split(/\r?\n/), ['urgent-important', 'urgent', 'list']);
+  assert.deepEqual(result.stdout.trim().split(/\r?\n/), ['urgent-important', 'urgent', 'list', 'show', 'create']);
 });
 
 test('help and preview do not read or write the host, and a write requires an explicit choice', async () => {
   const fetcher = () => assert.fail('preview contacted the host');
   const help = await runFrondoseCli(['commands', '--json'], { fetcher });
-  assert.equal(help.commands.length, 14);
+  for (const name of ['workspace show', 'area show', 'chat messages', 'todo archive', 'todo restore', 'settings set', 'dashboard']) {
+    assert.ok(help.commands.some(command => command.name === name), `Missing catalog entry: ${name}`);
+  }
+  assert.ok((await runFrondoseCli(['route', 'list', '--help'], { fetcher })).commands[0].options.some(option => option.name === '--limit'));
   assert.equal(help.commands.find(item => item.name === 'route create').writes, true);
   const draft = await runFrondoseCli(['route', 'create', '--workspace', 'fixture', '--title', 'A route', '--dry-run'], { fetcher });
   assert.deepEqual(draft, { dry_run: true, command: 'route create', port: 4174, workspace_id: 'fixture', title: 'A route', validated_by_host: false });
@@ -72,6 +76,25 @@ test('CLI pins network requests to loopback, never follows redirects and checks 
   } }), { code: 'incompatible_host' });
   assert.deepEqual(seen, ['http://127.0.0.1:8675/api/health']);
 });
+
+function readCliTar(bytes) {
+  const tar = gunzipSync(bytes), entries = new Map();
+  for (let offset = 0; offset < tar.length; ) {
+    const header = tar.subarray(offset, offset + 512);
+    const path = header.subarray(0, 100).toString().split('\0')[0];
+    if (!path) break;
+    const number = (start, end) => parseInt(header.subarray(start, end).toString(), 8);
+    const expectedChecksum = number(148, 156);
+    const copy = Buffer.from(header);
+    copy.fill(0x20, 148, 156);
+    assert.equal(copy.reduce((sum, byte) => sum + byte, 0), expectedChecksum);
+    assert.equal(header[156], 0x30);
+    const length = number(124, 136);
+    entries.set(path, { mode: number(100, 108), data: tar.subarray(offset + 512, offset + 512 + length) });
+    offset += 512 + Math.ceil(length / 512) * 512;
+  }
+  return entries;
+}
 
 test('real CLI commands and the live workspace store share the guarded local host', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'frondose-app-cli-test-'));
@@ -106,6 +129,22 @@ test('real CLI commands and the live workspace store share the guarded local hos
   const download = await fetch(base + '/api/cli-download');
   assert.equal(download.headers.get('content-disposition'), 'attachment; filename="frondose.mjs"');
   assert.equal(await download.text(), await readFile(script, 'utf8'));
+  const archive = await fetch(base + '/api/cli-package');
+  assert.equal(archive.status, 200);
+  assert.equal(archive.headers.get('content-type'), 'application/gzip');
+  assert.equal(archive.headers.get('content-disposition'), 'attachment; filename="frondose-cli.tgz"');
+  const packaged = readCliTar(Buffer.from(await archive.arrayBuffer()));
+  assert.deepEqual([...packaged.keys()], ['package/package.json', 'package/frondose.mjs', 'package/frondose-tui.mjs']);
+  const metadata = JSON.parse(packaged.get('package/package.json').data);
+  assert.equal(metadata.private, true);
+  assert.equal(metadata.version, JSON.parse(await readFile(new URL('../package.json', import.meta.url))).version);
+  assert.deepEqual(metadata.bin, { frondose: 'frondose.mjs' });
+  assert.equal(metadata.dependencies, undefined);
+  assert.equal(metadata.scripts, undefined);
+  assert.equal(packaged.get('package/frondose.mjs').mode, 0o755);
+  assert.deepEqual(packaged.get('package/frondose.mjs').data, await readFile(script));
+  assert.deepEqual(packaged.get('package/frondose-tui.mjs').data, await readFile(new URL('../scripts/frondose-tui.mjs', import.meta.url)));
+  assert.equal((await fetch(base + '/api/cli-package', { headers: { Origin: 'https://unrelated.example' } })).status, 403);
   const draft = await command('route', 'create', ...scope, '--title', 'Do not save', '--dry-run');
   assert.equal(draft.validated_by_host, false);
   assert.equal((await get('cli-sync')).revision, 0);
@@ -162,4 +201,129 @@ test('real CLI commands and the live workspace store share the guarded local hos
   try {
     await Promise.race([observed, new Promise((_, no) => { timeout = setTimeout(() => no(Error('The workspace did not observe the CLI write within 5 seconds.')), 5000); })]);
   } finally { clearTimeout(timeout); }
+
+  const area = await command('area', 'create', ...scope, '--name', 'Fixture Area', '--apply');
+  const createdDoc = await command('document', 'create', ...scope, '--area', area.item.id, '--title', 'Fixture CLI document', '--content', 'Initial draft.', '--apply');
+  const record = (await command('document', 'show', ...scope, '--id', createdDoc.item.id)).item;
+  assert.equal(record.content, 'Initial draft.');
+  const docArgs = ['document', 'update', ...scope, '--id', record.id, '--expect-updated-at', record.updated_at, '--content', 'Revised draft.'];
+  assert.equal((await command(...docArgs, '--dry-run')).validated_by_host, false);
+  assert.equal((await command(...docArgs, '--apply')).item.content, 'Revised draft.');
+  await assert.rejects(command(...docArgs, '--apply'), error => JSON.parse(error.stderr).error.code === 'stale_document');
+
+  const routeBefore = (await command('route', 'show', ...scope, '--id', routeId)).item;
+  const routeArgs = ['route', 'update', ...scope, '--id', routeId, '--expect-updated-at', routeBefore.updated_at, '--status', 'in_progress', '--priority', 'high', '--apply'];
+  const editedRoute = (await command(...routeArgs)).item;
+  assert.equal(editedRoute.status, 'in_progress');
+  assert.equal(editedRoute.priority, 'high');
+  assert.equal(editedRoute.description, routeBefore.description);
+  await assert.rejects(command(...routeArgs), error => JSON.parse(error.stderr).error.code === 'stale_record');
+  const projectBefore = (await command('project', 'show', ...scope, '--id', project.item.id)).item;
+  const projectArgs = ['project', 'update', ...scope, '--id', project.item.id, '--expect-updated-at', projectBefore.updated_at, '--name', 'Renamed fixture', '--apply'];
+  assert.equal((await command(...projectArgs)).item.name, 'Renamed fixture');
+  await assert.rejects(command(...projectArgs), error => JSON.parse(error.stderr).error.code === 'stale_record');
+  assert.equal((await get('cli-sync')).revision, 10);
+
+  assert.equal((await command('workspace', 'show', ...scope)).item.name, 'CLI fixture workspace');
+  assert.equal((await command('area', 'show', ...scope, '--id', area.item.id)).item.name, 'Fixture Area');
+  const routePage = await command('route', 'list', ...scope, '--search', 'fixture', '--status', 'in_progress', '--priority', 'high', '--sort', 'title', '--order', 'desc', '--limit', '1');
+  assert.equal(routePage.total, 1);
+  assert.equal(routePage.next_offset, null);
+  assert.equal(routePage.items[0].id, routeId);
+  assert.deepEqual((await command('route', 'list', ...scope, '--search', 'fixture', '--offset', '1', '--limit', '1')).items, []);
+
+  const reprioritized = await command('todo', 'move', ...scope, '--id', first.item.id, '--version', '2', '--priority', 'urgent', '--apply');
+  assert.equal(reprioritized.item.status, 'finished');
+  assert.equal(reprioritized.item.priority, 'urgent');
+  const archived = await command('todo', 'archive', ...scope, '--id', first.item.id, '--version', '3', '--apply');
+  assert.ok(archived.item.archived_at);
+  assert.equal((await command('todo', 'list', ...scope, '--status', 'finished', '--priority', 'urgent', '--archived')).items[0].id, first.item.id);
+  const restored = await command('todo', 'restore', ...scope, '--id', first.item.id, '--version', '4', '--apply');
+  assert.equal(restored.item.archived_at, null);
+  assert.equal(restored.item.version, 5);
+
+  const beforeChats = await get('runs');
+  const chat = (await command('chat', 'create', ...scope, '--title', 'Fixture chat', '--apply')).item;
+  assert.equal((await command('chat', 'list', ...scope, '--search', 'fixture chat')).items[0].id, chat.id);
+  assert.equal((await command('chat', 'show', ...scope, '--id', chat.id)).item.kind, 'general');
+  const posted = await fetch(base + `/api/chats/${chat.id}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: 'Fixture local note', kind: 'note' }) });
+  assert.equal(posted.status, 201);
+  const transcript = await command('chat', 'messages', ...scope, '--id', chat.id, '--limit', '1');
+  assert.equal(transcript.items[0].content, 'Fixture local note');
+  assert.equal(transcript.items[0].metadata, undefined);
+  await assert.rejects(command('chat', 'messages', '--workspace', foreign.id, '--id', chat.id), error => {
+    assert.equal(JSON.parse(error.stderr).error.code, 'invalid_scope');
+    assert.doesNotMatch(error.stderr, /Fixture local note/);
+    return true;
+  });
+  assert.deepEqual(await get('runs'), beforeChats);
+  assert.equal((await get('cli-sync')).revision, 14);
+
+  const theme = await command('settings', 'get', '--key', 'appearance.theme');
+  const updateTheme = ['settings', 'set', '--key', 'appearance.theme', '--expect-revision', theme.revision, '--value', 'light'];
+  assert.equal((await command(...updateTheme, '--dry-run')).validated_by_host, false);
+  assert.equal((await command(...updateTheme, '--apply')).setting.value, 'light');
+  await assert.rejects(command(...updateTheme, '--apply'), error => JSON.parse(error.stderr).error.code === 'stale_settings');
+  assert.equal((await get('cli-sync')).revision, 15);
+
+  const richTodo = await fetch(base + '/api/local-todos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+    workspace_id: workspace, request_id: 'desktop-rich-task', title: 'Keep my data', description: 'Existing description', prompt: 'Retain this prompt',
+    status: 'in-progress', priority: 'important', deadline: '2027-01-12', team_id: area.item.id,
+    checklist: [{ id: 'launch-check', text: 'Check the test package', done: true }],
+    resources: [{ kind: 'note', label: 'Context', text: 'Do not remove the note' }],
+  }) });
+  assert.equal(richTodo.status, 200);
+  const { result: rich } = await richTodo.json();
+  const edit = ['todo', 'update', ...scope, '--id', rich.id, '--version', '1', '--title', 'Renamed', '--start-date', '2027-01-10', '--clear-description', '--request-id', 'cli-rich-edit'];
+  const edited = await command(...edit, '--apply');
+  assert.equal(edited.item.version, 2);
+  assert.equal(edited.item.description, '');
+  assert.equal(edited.item.start_date, '2027-01-10');
+  assert.equal((await command(...edit, '--apply')).item.version, 2);
+  await assert.rejects(command('todo', 'update', ...scope, '--id', rich.id, '--version', '1', '--title', 'Stale', '--apply'), error => JSON.parse(error.stderr).error.code === 'todo_conflict');
+  await assert.rejects(command('todo', 'update', ...scope, '--id', rich.id, '--version', '2', '--deadline', '2027-01-09', '--apply'), /Start date must not be after/);
+  const view = (await get(`local-todos?workspace_id=${workspace}`)).result.items.find(item => item.id === rich.id);
+  assert.deepEqual(view.resources, rich.resources);
+  assert.deepEqual(view.checklist, rich.checklist);
+  assert.equal(view.prompt, rich.prompt);
+  assert.equal(view.priority, rich.priority);
+  assert.equal(view.team_id, rich.team_id);
+  assert.equal(view.deadline, rich.deadline);
+
+  const dashboard = await command('dashboard', ...scope);
+  assert.equal(dashboard.workspace, 'CLI fixture workspace');
+  assert.ok(dashboard.routes.some(item => item.id === routeId));
+  assert.ok(dashboard.todos.some(item => item.id === first.item.id));
+  let loaded;
+  const interactive = await runFrondoseCli(['dashboard', ...scope, '--port', String(port)], { launchDashboard: async ({ load }) => { loaded = await load(); } });
+  assert.equal(interactive, null);
+  assert.deepEqual(loaded, dashboard);
+
+  const newWorkspace = await command('workspace', 'create', '--name', 'CLI-created fixture', '--apply');
+  assert.equal(newWorkspace.item.name, 'CLI-created fixture');
+  const areaBefore = (await command('area', 'show', ...scope, '--id', area.item.id)).item;
+  const editedArea = await command('area', 'update', ...scope, '--id', area.item.id, '--expect-updated-at', areaBefore.updated_at, '--name', 'Renamed area', '--apply');
+  assert.equal(editedArea.item.name, 'Renamed area');
+  const staleArea = await fetch(`${base}/api/teams/${area.item.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workspace_id: workspace, expected_updated_at: areaBefore.updated_at, name: 'Stale app draft' }) });
+  assert.equal(staleArea.status, 409);
+  const staleProject = await fetch(`${base}/api/projects/${project.item.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workspace_id: workspace, expected_updated_at: projectBefore.updated_at, name: 'Stale app draft' }) });
+  assert.equal(staleProject.status, 409);
+
+  const plan = await command('plan', 'show', ...scope);
+  assert.equal(plan.plan.revision, 0);
+  const beforePlanSync = (await get('cli-sync')).revision;
+  assert.equal((await command('plan', 'routes', ...scope, '--revision', '0', '--include', 'true', '--dry-run')).validated_by_host, false);
+  assert.equal((await command('plan', 'routes', ...scope, '--revision', '0', '--include', 'true', '--apply')).plan.includeRoutes, true);
+  const movedPlan = await command('plan', 'move', ...scope, '--revision', '1', '--item', `route:${routeId}`, '--lane', 'first', '--apply');
+  assert.deepEqual(movedPlan.plan.columns.first, [{ key: `route:${routeId}` }]);
+  assert.equal((await get('cli-sync')).revision, beforePlanSync + 2);
+  assert.equal((await get(`work-plan?workspace_id=${workspace}`)).result.revision, 2);
+  const desktopPlan = await fetch(`${base}/api/work-plan?workspace_id=${workspace}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revision: 2, includeRoutes: false }) });
+  assert.equal(desktopPlan.status, 200);
+  assert.equal((await command('plan', 'show', ...scope)).plan.includeRoutes, false);
+  await assert.rejects(command('plan', 'move', ...scope, '--revision', '2', '--item', `route:${routeId}`, '--lane', 'first', '--apply'), /changed elsewhere/);
+  assert.deepEqual((await command('automation', 'list', ...scope)).items, []);
+  const logs = await command('logs', 'list', '--date', new Date().toISOString().slice(0,10));
+  assert.ok(logs.items.some(item => item.label));
+  assert.doesNotMatch(JSON.stringify(logs), /Private workspace brief|Fixture To Do|Fixture local note/);
 });

@@ -33,7 +33,8 @@ import { dirname, isAbsolute, join, resolve, parse as parsePath } from 'node:pat
 import { fileURLToPath } from 'node:url';
 import { randomUUID, createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { isRecord, mergeSettings, validateAvatar, validateRecord, validationError } from './validation.mjs';
+import { isRecord, validateAvatar, validateRecord, validationError } from './validation.mjs';
+import { readCliSettings, readSettings, writeCliSettings, writeSettings } from './cli-settings.mjs';
 import { createIntegrationService } from './integration-service.mjs';
 import { installWorkspaceFeatures, featureSnapshot, featureRoute, recordChange, validateCustomFields } from './workspace-features.mjs';
 import { templateInstanceFor } from './structured-templates.mjs';
@@ -47,6 +48,7 @@ import { createLocalGitService } from './local-git.mjs';
 import { createGitHubRouteSyncService } from './github-route-sync.mjs';
 import {createLocalAutomationService} from './local-cli-automations.mjs';
 import {createTodoService} from './local-todos.mjs';
+import { workspaceCliPackage } from './workspace-cli-package.mjs';
 import { installWorkspaceActivity, recordWorkspaceActivity, readWorkspaceActivity, formatWorkspaceActivity } from './workspace-activity.mjs';
 import { classifySupportRequest, installSupportLogs, readSupportLogs, recordSupportEvent, supportRequestOutcome } from './support-logs.mjs';
 import { dispatchWorkPlan } from './work-plan.mjs';
@@ -529,8 +531,7 @@ function createDatabase(dataDir, { seedMode = 'clean' } = {}) {
 }
 
 function snapshot(db) {
-  const settings = {};
-  for (const row of db.prepare('SELECT * FROM settings ORDER BY key').all()) settings[row.key] = parseJson(row.value_json, {});
+  const settings = readSettings(db);
   const events = rows(db.prepare('SELECT * FROM run_events ORDER BY created_at,sequence'));
   return {
     ...areaSnapshot(db),
@@ -1035,6 +1036,12 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
       if (!current) throw Object.assign(validationError(`${resource.slice(0, -1)} not found.`), { statusCode: 404 });
       if (resource === 'chats' && body.kind !== undefined && body.kind !== current.kind && isFrondoseAgentChat(db, current)) throw validationError('A Frondose Agent conversation keeps its dedicated chat type. Rename or archive it instead.');
       if(resource==='documents'&&Object.hasOwn(body,'expected_updated_at')){if(typeof body.expected_updated_at!=='string'||body.expected_updated_at!==current.updated_at||current.archived_at)throw Object.assign(Error('This document changed elsewhere. Your draft is retained; compare it before saving again.'),{statusCode:409,errorCode:'stale_document'});delete body.expected_updated_at;}
+      if (['tasks', 'projects', 'teams'].includes(resource) && Object.hasOwn(body, 'expected_updated_at')) {
+        if (typeof body.expected_updated_at !== 'string' || body.expected_updated_at !== current.updated_at || current.archived_at) {
+          throw Object.assign(Error('This item changed elsewhere. Read it again before saving.'), { statusCode: 409, errorCode: 'stale_record' });
+        }
+        delete body.expected_updated_at;
+      }
       if (resource === 'agents' && body.version !== undefined && (!Number.isSafeInteger(body.version) || body.version !== current.version)) throw Object.assign(new Error('This agent profile changed. Reload it before saving.'), { statusCode: 409, errorCode: 'stale_profile' });
       if (resource === 'agents' && body.identity_kind !== undefined && body.identity_kind !== current.identity_kind) throw validationError('A saved identity keeps its agent or provider type. Create a separate identity instead.');
       if (resource === 'agents' && current.identity_kind === 'provider' && body.provider !== undefined && body.provider !== current.provider) throw validationError('A provider identity keeps its provider. Add a separate provider instead.');
@@ -1083,7 +1090,9 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
         const graph = routeGraph(db, current.workspace_id), visited = new Set();
         for (const task of graph.values()) if (task.project_id === itemId && !visited.has(task.id)) { const nodes = inspectRouteGraph(graph, task); authorizeRouteNodes(nodes, { actor, allowed: access.allowed, write: true }); nodes.forEach(node => visited.add(node.id)); }
       }
-      const stamp = resource==='documents'?new Date(Math.max(Date.now(),Date.parse(current.updated_at)+1)).toISOString():now();
+      const previousStamp = Date.parse(current.updated_at);
+      const stamp = ['documents', 'tasks', 'projects', 'teams'].includes(resource) && Number.isFinite(previousStamp)
+        ? new Date(Math.max(Date.now(), previousStamp + 1)).toISOString() : now();
       db.prepare(`UPDATE ${resource} SET ${fields.map((field) => `${field}=?`).join(',')},updated_at=? WHERE id=?`)
         .run(...fields.map((field) => dbValue(field, record[field])), stamp, itemId);
       if (resource === 'agents') bumpAgentProfileVersion(db, itemId, fields, stamp);
@@ -1600,14 +1609,30 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
       const actor = requestActor(req);
       product.checkOwner(actor);
       const cliWrite = product.local && actor?.id === 'local-owner'
-        && req.headers['x-frondose-client'] === 'app-cli-v1' && req.method === 'POST'
-        && ['/projects', '/tasks', '/local-todos', '/local-todos/move'].includes(path);
+        && req.headers['x-frondose-client'] === 'app-cli-v1'
+        && (req.method === 'POST' && ['/workspaces', '/projects', '/tasks', '/teams', '/documents', '/chats', '/local-todos', '/local-todos/edit', '/local-todos/move', '/local-todos/archive', '/local-todos/restore'].includes(path)
+          || req.method === 'PATCH' && (['/cli-settings', '/work-plan'].includes(path) || /^\/(projects|tasks|teams|documents)\/[A-Za-z0-9_-]+$/.test(path)));
       // The client tag is for attribution and refresh only. It grants no
       // authority and does not bypass the update gate or collection validation.
       if (cliWrite) res.once('finish', () => { if (res.statusCode < 300) cliSyncRevision++; });
       Object.assign(changeContext.getStore(), { actor, recordActivity: product.local && actor?.id === 'local-owner' ? recordActivity : undefined, source: path.startsWith('/agent-actions/') ? 'Approved agent proposal' : cliWrite ? 'Frondose CLI' : 'Frondose' });
       if (path === '/cli-sync' && req.method === 'GET' && product.local && actor?.id === 'local-owner') {
         return send(res, 200, { instance: cliSyncInstance, revision: cliSyncRevision });
+      }
+      if (path === '/cli-settings') {
+        if (!product.local) return fail(res, 404, 'not_found', 'CLI settings are available only in the local edition.');
+        if (actor?.id !== 'local-owner') return fail(res, 403, 'access_denied', 'CLI settings are available only to the local owner.');
+        res.setHeader('Cache-Control', 'no-store');
+        if (req.method === 'GET') return send(res, 200, readCliSettings(db));
+        if (req.method === 'PATCH') return send(res, 200, writeCliSettings(db, await readBody(req, 4000)));
+        return fail(res, 405, 'method_not_allowed', 'Use GET to list CLI settings or PATCH to update one setting.');
+      }
+      if (path === '/cli-package' && req.method === 'GET' && product.local && actor?.id === 'local-owner') {
+        res.setHeader('Content-Type', 'application/gzip');
+        res.setHeader('Content-Disposition', 'attachment; filename="frondose-cli.tgz"');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(workspaceCliPackage());
+        return;
       }
       if (path === '/cli-download' && req.method === 'GET' && product.local && actor?.id === 'local-owner') {
         // This path is fixed to the app's static, dependency-free CLI source,
@@ -2012,7 +2037,7 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
       if (await featureRoute({ db, req, res, path, url, readBody, send, snapshot, actor, allowed: access.allowed })) return;
       if (req.method === 'POST' && path === '/import') return send(res, 201, { result: importWorkspace(db, await readBody(req, 25_000_000), TABLE_CONFIG, normalizeInput, dbValue, validateCustomFields), bootstrap: snapshot(db) });
       if (req.method === 'GET' && (path === '/bootstrap' || path === '/snapshot')) return send(res, 200, snapshot(db));
-      if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, localOnly: !deployment.hosted, database: 'ready', ...(product.local ? { product: product.descriptor, appCli: 1 } : {}) });
+      if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, localOnly: !deployment.hosted, database: 'ready', ...(product.local ? { product: product.descriptor, appCli: 1, appCliGuardedEdits: 1, appCliSettings: 1, appCliAreaEdits: 1 } : {}) });
       if (req.method === 'GET' && path === '/export') {
         const data = snapshot(db);
         const workspaceId = url.searchParams.get('workspace_id');
@@ -2203,19 +2228,11 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
         return send(res, 200, { profile: updateSelfProfile(db, actor, await readBody(req)) });
       }
       if (req.method === 'GET' && path === '/settings') {
-        const result = {}; for (const row of db.prepare('SELECT * FROM settings ORDER BY key').all()) result[row.key] = parseJson(row.value_json, {});
-        return send(res, 200, { settings: result });
+        return send(res, 200, { settings: readSettings(db) });
       }
       if ((req.method === 'PATCH' || req.method === 'PUT') && path === '/settings') {
-        const body = await readBody(req); const stamp = now();
-        const current = {}; for (const row of db.prepare('SELECT * FROM settings ORDER BY key').all()) current[row.key] = parseJson(row.value_json, {});
-        const result = mergeSettings(current, body.settings || body);
-        db.exec('BEGIN');
-        try {
-          for (const [key, value] of Object.entries(result)) db.prepare('INSERT INTO settings (key,value_json,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at').run(key, JSON.stringify(value), stamp);
-          db.exec('COMMIT');
-        } catch (error) { db.exec('ROLLBACK'); throw error; }
-        return send(res, 200, { settings: result });
+        const body = await readBody(req);
+        return send(res, 200, writeSettings(db, body.settings || body));
       }
 
       return fail(res, 404, 'not_found', `Unknown API route: ${path}`);
