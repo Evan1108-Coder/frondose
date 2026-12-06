@@ -32,4 +32,6 @@ jobs:
         timeout-minutes: 3
         run: node --test --test-force-exit tests/frondose-cli-pty.test.mjs tests/frondose-cli-tui.test.mjs
       - name: Local host writes, conflict handling and sync
-        run: node --test tests/frondose-app-cli.test.mjs tests/frondose-cli-settings.test.mjs
+        run: node --test tests/frondose-app-cli.test.mjs tests/frondose-cli-settings.test.mjs tests/frontend-data.test.mjs
+      - name: Build the in-app CLI tab
+        run: npm run build

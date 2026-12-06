@@ -13,6 +13,8 @@ const todoStatus = choice('To Do status.', 'in-progress', 'finished');
 const todoPriority = choice('To Do priority.', 'urgent-important', 'urgent', 'important', 'neither');
 const planKey = description => ({ description, pattern: /^(todo|route):[A-Za-z0-9_-]{1,100}$/ });
 const dateOption = description => ({ description, pattern: /^\d{4}-\d{2}-\d{2}$/ });
+const milestoneStatus = choice('Milestone status.', 'planned', 'in_progress', 'completed');
+const scheduleState = choice('Schedule state.', 'active', 'paused', 'finished');
 const flags = {
   port: text('Frondose local port (default 4174).', 5),
   workspace: identity('An exact workspace ID from workspace list.'),
@@ -40,6 +42,7 @@ const commands = [
   { name: 'workspace list', help: 'List workspace names and IDs.', route: 'workspaces', key: 'workspaces', unscoped: true, fields: {} },
   { name: 'workspace show', help: 'Read the selected active workspace.', route: 'workspaces', workspaceRecord: true, fields: {} },
   { name: 'workspace create', help: 'Create a local workspace record without opening a folder or terminal.', route: 'workspaces', key: 'workspace', unscoped: true, write: true, required: ['name'], fields: { name: flags.name, description: flags.description } },
+  { name: 'workspace update', help: 'Rename or describe an exact local workspace revision.', route: 'workspaces', key: 'workspace', unscoped: true, write: true, update: true, fields: { name: flags.name, description: flags.description } },
   { name: 'area list', help: 'List Areas in a workspace.', route: 'areas', key: 'teams', fields: {} },
   { name: 'area show', help: 'Read the name and description of an Area.', route: 'teams', recordKey: 'team', readOne: true, required: ['id'], fields: { id: flags.id } },
   { name: 'area create', help: 'Create a local Area.', route: 'areas', key: 'team', write: true, required: ['name'], fields: { name: flags.name, description: flags.description } },
@@ -64,6 +67,13 @@ const commands = [
     'clear-deadline': { description: 'Clear the deadline.', boolean: true }, 'request-id': flags['request-id'],
   } },
   { name: 'todo move', help: 'Change status, priority, or both on an exact To Do version.', route: 'local-todos/move', write: true, required: ['id', 'version'], fields: { id: flags.id, version: flags.version, status: todoStatus, priority: todoPriority, 'before-id': identity('Place before an exact To Do ID in the destination lane.'), 'request-id': flags['request-id'] } },
+  ...['add','set','remove'].map(action => ({
+    name: `todo checklist-${action}`, help: `${{add:'Add',set:'Edit or complete',remove:'Remove'}[action]} one checklist entry without replacing the rest.`,
+    route:'local-todos/edit', checklistAction:action, detailed:true, write:true,
+    required: ['id','version','item-id', ...(action==='add'?['text']:[])],
+    fields:{ id:flags.id, version:flags.version, 'item-id':identity('Stable checklist entry ID.'), 'request-id':flags['request-id'],
+      ...(action!=='remove'&&{text:text('Checklist item text.',500),done:choice('Completion state.','true','false')}) },
+  })),
   ...['archive', 'restore'].map(action => ({ name: `todo ${action}`, help: `${action === 'archive' ? 'Archive' : 'Restore'} an exact To Do version without deleting its content.`, route: `local-todos/${action}`, write: true, required: ['id', 'version'], fields: { id: flags.id, version: flags.version, 'request-id': flags['request-id'] } })),
   { name: 'document list', help: 'List local documents in a workspace or project.', route: 'documents', key: 'documents', fields: { project: flags.project, area: flags.area } },
   { name: 'document show', help: 'Read the saved content of one local document.', route: 'documents', recordKey: 'document', readOne: true, required: ['id'], fields: { id: flags.id } },
@@ -73,6 +83,12 @@ const commands = [
   { name: 'chat show', help: 'Read local chat metadata without fetching the transcript.', route: 'chats', recordKey: 'chat', readOne: true, required: ['id'], fields: { id: flags.id } },
   { name: 'chat create', help: 'Create an empty local chat without sending to a provider.', route: 'chats', key: 'chat', write: true, required: ['title'], fields: { title: flags.title, project: flags.project } },
   { name: 'chat messages', help: 'Read a page of saved messages from one exact workspace chat.', route: 'chats', nestedMessages: true, key: 'messages', required: ['id'], fields: { id: flags.id, limit: flags.limit, offset: flags.offset } },
+  { name: 'milestone list', help: 'List planning milestones, optionally scoped to a project.', route: 'milestones', key: 'milestones', fields: { project: flags.project, status: milestoneStatus } },
+  { name: 'milestone show', help: 'Read an exact milestone and its last saved revision.', route: 'milestones', recordKey: 'milestone', readOne: true, required: ['id'], fields: { id: flags.id } },
+  { name: 'milestone create', help: 'Create a milestone in an existing project.', route: 'milestones', key: 'milestone', write: true, required: ['title', 'project'], fields: { project: flags.project, title: flags.title, description: flags.description, status: milestoneStatus, 'target-date': dateOption('Target date in YYYY-MM-DD.') } },
+  { name: 'milestone update', help: 'Edit a milestone without moving it to another project.', route: 'milestones', key: 'milestone', write: true, update: true, fields: { title: flags.title, description: flags.description, status: milestoneStatus, 'target-date': dateOption('Target date in YYYY-MM-DD.'), 'clear-target-date': { description: 'Clear the target date.', boolean: true } } },
+  ...[['area','teams','team'], ['project','projects','project'], ['route','tasks','task'], ['document','documents','document'], ['milestone','milestones','milestone']].flatMap(([group, route, key]) =>
+    ['archive','restore'].map(action => ({ name: `${group} ${action}`, help: `${action === 'archive' ? 'Archive' : 'Restore'} this saved record without deleting it.`, route, key, write: true, update: true, recordAction: action, fields: {} }))),
   { name: 'plan show', help: 'Read the workspace or Area Work Plan and its revision.', plan: true, route: 'work-plan', fields: { area: flags.area } },
   { name: 'plan routes', help: 'Set whether this Work Plan includes open Routes.', plan: true, route: 'work-plan', write: true, required: ['revision', 'include'], fields: {
     area: flags.area, revision: integer('Current Work Plan revision from plan show.', 0, Number.MAX_SAFE_INTEGER), include: choice('Include Routes.', 'true', 'false'),
@@ -82,7 +98,10 @@ const commands = [
     item: planKey('Exact card key, todo:ID or route:ID.'), before: planKey('Place before a card already in the destination lane.'),
     lane: choice('Destination lane.', 'first', 'parallel', 'tomorrow', 'later', 'unplanned'), date: dateOption('Date for the Tomorrow lane in YYYY-MM-DD.'),
   } },
-  { name: 'automation list', help: 'List local schedules without starting or enabling them.', automation: true, route: 'local-automations', key: 'automations', fields: { state: choice('Schedule state.', 'active', 'paused', 'finished'), project: flags.project } },
+  { name: 'automation list', help: 'List local schedules without starting or enabling them.', automation: true, route: 'local-automations', key: 'automations', fields: { state: scheduleState, project: flags.project } },
+  { name: 'automation show', help: 'Read the public metadata and current version of one schedule.', automation: 'show', route: 'local-automations', key: 'automations', readOne: true, required: ['id'], fields: { id: flags.id } },
+  { name: 'automation runs', help: 'List recorded automation outcomes without reading process output or prompts.', automation: 'runs', route: 'local-automations', key: 'runs', fields: { automation: identity('Filter by automation ID.') } },
+  { name: 'automation pause', help: 'Pause future launches; it does not stop running work.', automation: 'pause', route: 'local-automations/pause', write: true, required: ['id','version'], fields: { id: flags.id, version: flags.version } },
   { name: 'logs list', help: 'Read redacted local support log entries for one UTC calendar date.', logs: true, unscoped: true, required: ['date'], fields: { date: dateOption('UTC date in YYYY-MM-DD.'), limit: flags.limit, offset: flags.offset } },
   { name: 'dashboard', help: 'Open a read-only workspace dashboard; use --json for scripts.', dashboard: true, fields: {} },
   { name: 'settings list', help: 'List CLI-supported personal appearance preferences and their revision.', setting: 'list', unscoped: true, fields: {} },
@@ -207,7 +226,7 @@ function parseCommand(args) {
   if (values.apply && values['dry-run']) throw problem('Choose either --apply or --dry-run.');
   if (command.write && !values.apply && !values['dry-run']) throw problem('Use --dry-run to preview, or --apply to save.');
   if (command.update) {
-    if (!Object.keys(command.fields).some(field => Object.hasOwn(values, field))) throw problem('Provide at least one field to update.');
+    if (!command.recordAction && !Object.keys(command.fields).some(field => Object.hasOwn(values, field))) throw problem('Provide at least one field to update.');
     const at = values['expect-updated-at'], parsed = Date.parse(at);
     if (!Number.isFinite(parsed) || new Date(parsed).toISOString() !== at) throw problem('Copy the exact updated_at timestamp from the show command.');
   }
@@ -224,10 +243,12 @@ function parseCommand(args) {
     }
   }
   if (command.setting === 'set' && (values.value === undefined) === (values.boolean === undefined)) throw problem('Pass exactly one of --value or --boolean.');
-  if (values.date) {
-    const at = new Date(`${values.date}T00:00:00Z`);
-    if (!Number.isFinite(at.valueOf()) || at.toISOString().slice(0, 10) !== values.date) throw problem('Use a valid calendar date.');
+  if (command.checklistAction === 'set' && !values.text && values.done === undefined) throw problem('Pass --text or --done.');
+  for (const field of ['date','target-date']) if (values[field]) {
+    const at = new Date(`${values[field]}T00:00:00Z`);
+    if (!Number.isFinite(at.valueOf()) || at.toISOString().slice(0, 10) !== values[field]) throw problem('Use a valid calendar date.');
   }
+  if (values['target-date'] && values['clear-target-date']) throw problem('Choose either --target-date or --clear-target-date.');
   if (command.name === 'plan move') {
     if ((values.lane === 'tomorrow') !== Boolean(values.date)) throw problem('Pass --date only for the tomorrow lane.');
     if (values.before && (values.before === values.item || values.lane === 'unplanned')) throw problem('Choose a different card in a planned destination lane.');
@@ -239,16 +260,17 @@ function payloadFor(command, values, requestId) {
   const body = { workspace_id: values.workspace };
   for (const name of ['name', 'title', 'description']) if (values[name] !== undefined) body[name] = values[name].trim();
   if (values.content !== undefined) body.content = values.content;
-  if (command.update) {
-    body.expected_updated_at = values['expect-updated-at'];
-    if (values.status) body.status = values.status;
-    if (values.priority) body.priority = values.priority;
-  }
+  if (command.update) body.expected_updated_at = values['expect-updated-at'];
+  if (values.status) body.status = values.status;
+  if (values.priority) body.priority = values.priority;
+  if (command.recordAction) body.archived_at = command.recordAction === 'restore' ? null : new Date().toISOString();
+  if (values['target-date'] || values['clear-target-date']) body.target_date = values['target-date'] ?? null;
   if (values.area) body.team_id = values.area;
   if (values.project) body.project_id = values.project;
   if (command.name === 'chat create') body.kind = values.project ? 'project' : 'general';
   if (command.name === 'todo create') Object.assign(body, { priority: values.priority || 'neither', status: 'in-progress', resources: [] });
   if (values.version) Object.assign(body, { id: values.id, version: Number(values.version) });
+  if (command.checklistAction) body.checklist_change = { action:command.checklistAction, id:values['item-id'], ...(values.text && {text:values.text}), ...(values.done !== undefined && {done:values.done === 'true'}) };
   for (const field of ['description', 'start-date', 'deadline']) {
     if (values[`clear-${field}`]) body[field.replace('-', '_')] = '';
     else if (field !== 'description' && values[field]) body[field.replace('-', '_')] = values[field];
@@ -278,7 +300,7 @@ async function request(fetcher, port, route, { body, query, signal, method = bod
   return result.result ?? result;
 }
 
-const summary = item => Object.fromEntries(['id', 'workspace_id', 'team_id', 'project_id', 'name', 'title', 'number', 'status', 'priority', 'version', 'archived_at', 'state', 'next_due', 'recurrence', 'timezone']
+const summary = item => Object.fromEntries(['id', 'workspace_id', 'team_id', 'project_id', 'name', 'title', 'number', 'status', 'priority', 'version', 'archived_at', 'state', 'next_due', 'recurrence', 'timezone','automation_id','automation_title','target_date']
   .filter(key => Object.hasOwn(item, key)).map(key => [key, item[key]]));
 const detail = item => ({ ...summary(item), ...Object.fromEntries(
   ['description', 'goal', 'due_at', 'start_date', 'deadline', 'checklist', 'content', 'kind', 'pinned', 'created_at', 'updated_at']
@@ -296,6 +318,7 @@ function listRecords(items, values) {
   const filtered = items.filter(item => (!values.status || item.status === values.status)
     && (!values.priority || item.priority === values.priority)
     && (!values.state || item.state === values.state) && (!values.project || item.project_id === values.project)
+    && (!values.automation || item.automation_id === values.automation)
     && (!term || [item.title, item.name, item.id].some(value => value?.normalize('NFC').toLowerCase().includes(term))));
   if (values.sort) {
     const key = item => String(values.sort === 'title' ? item.title || item.name || '' : item[{ created: 'created_at', updated: 'updated_at', id: 'id' }[values.sort]] || '').toLowerCase();
@@ -344,6 +367,7 @@ export async function runFrondoseCli(args, { fetcher = globalThis.fetch, launchD
   if (health.product?.edition !== 'local' || health.localOnly !== true || health.appCli !== 1) throw problem('This port is not running a compatible local Frondose host.', 'incompatible_host');
   if (command.update && health.appCliGuardedEdits !== 1) throw problem('Update the Frondose app before editing records with this CLI.', 'incompatible_host');
   if (command.name === 'area update' && health.appCliAreaEdits !== 1) throw problem('Update Frondose for guarded Area edits.', 'incompatible_host');
+  if ((command.recordAction || command.route === 'milestones' && command.update || command.name === 'workspace update') && health.appCliRecordLifecycle !== 1) throw problem('Update Frondose for this guarded edit.', 'incompatible_host');
   if (command.setting) {
     if (health.appCliSettings !== 1) throw problem('Update the Frondose app to use CLI settings.', 'incompatible_host');
     const result = await request(fetcher, port, 'cli-settings', command.write ? { body, method: 'PATCH' } : {});
@@ -391,6 +415,11 @@ export async function runFrondoseCli(args, { fetcher = globalThis.fetch, launchD
     const route = command.recordKey || command.update ? `${command.route}/${encodeURIComponent(values.id)}` : command.route;
     const result = await request(fetcher, port, route, { body, query, ...(command.update && { method: 'PATCH' }) });
     const items = command.key ? result[command.key] : result;
+    if (command.automation === 'show') {
+      const row = items?.find(item => item.id === values.id && item.workspace_id === workspace.id);
+      if (!row) throw problem('No matching automation in the selected workspace.', 'record_not_found');
+      return { item: detail(row) };
+    }
     if (command.readOne) {
       const found = command.recordKey ? result[command.recordKey] : items?.find(item => item.id === values.id);
       if (found?.workspace_id !== values.workspace || Boolean(found.archived_at) !== Boolean(values.archived)) throw problem('No matching record in the selected workspace and archive state.', 'record_not_found');

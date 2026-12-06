@@ -7,7 +7,8 @@ claim that the commands have shipped in a public installer.
 
 ## Install and connect
 
-1. Open **Docs → Frondose workspace CLI** and download the CLI package.
+1. Open the **Frondose CLI** workspace tab and download the CLI package. The
+   Docs article also offers the same package.
 2. From the folder containing the download, run:
    `npm install --global --offline --ignore-scripts ./frondose-cli.tgz`.
 3. Run `frondose help` and `frondose workspace list --json`. Choose the exact
@@ -59,11 +60,11 @@ frondose settings set --key appearance.reduceMotion --boolean true --expect-revi
 | --- | --- |
 | Workspace and Areas | List, show and create; Areas also support revision-checked updates. |
 | Projects, Routes and documents | List, show, create, and update. Updates require the exact `updated_at` from the last read. |
-| To Dos | List, show, create, update text/dates, move by status/priority, archive and restore. Existing-record writes require a version; updates preserve other fields. |
+| To Dos | List, show, create, update text/dates, move by status/priority, archive and restore. Add, edit, complete, or remove checklist entries. Existing-record writes require a version; updates preserve other fields. |
 | Frondose chats | List, show metadata, create empty local chats and read saved messages. No provider history, sending or agent launch. |
 | Settings | Get and set an allowlist of personal display preferences with a shared revision. No credentials, permissions, or execution settings. |
 | Work Plan | Read, include or exclude Routes, and move cards in workspace and Area plans using a revision. Source task status and dates never change when cards move. |
-| Automations and support logs | List schedules without starting them; read redacted support logs by UTC date. |
+| Automations and support logs | Inspect schedules and run receipts, pause future dispatch, and read redacted support logs by UTC date. No provider starts, enabling schedules, or process output. |
 | Dashboard | Show live Routes and To Dos. `/` filters, `r` refreshes, `q` quits; `--json` is noninteractive. |
 
 Search/sort flags only apply to supported list commands. `--offset` and
@@ -78,8 +79,9 @@ switches the dashboard to a stacked or compact layout; typing state stays
 in the same session. The dashboard is read-only, and machine consumers
 should never allocate a TTY to use it.
 
-Full app parity is not yet complete. The main Project, Route, Area and document
-edit dialogs submit the revision captured when editing started. Not every
-quick-control or external mutation path uses a revision yet. Provider sends, secrets, terminal runs, integration
+Project, Route, Area, milestone and document edit dialogs submit the revision
+captured when editing started. Workspace-store quick controls send the revision
+visible when the user acts. Not all native or external mutation paths use a
+shared revision. Full app parity is not yet complete. Provider sends, secrets, terminal runs, integration
 approvals, permanent deletion and other sensitive actions are not exposed
 by this release of the command catalog.

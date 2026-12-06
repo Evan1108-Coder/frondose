@@ -42,6 +42,7 @@ export function attentionItems(data, seenFailures = [], now = Date.now()) {
   return items;
 }
 export function describePage(data, page) {
+  if (page.view === 'cli') return 'Frondose CLI';
   if (page.view === 'todos') return 'To Do List';
   if (page.view === 'comments') return page.id ? 'Comment discussion' : 'Comments';
   const collection = { 'rumbo-agent': 'chats', workflows: 'manual_workflows', updates: 'activity_entries', memory: 'memory_notes', library: 'outputs', workbench: 'projects', work: 'runs', views: 'workspace_items' }[page.view] ?? page.view;

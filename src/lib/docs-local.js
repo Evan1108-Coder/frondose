@@ -4,6 +4,7 @@ export const DOC_LOCAL = [
     group: 'workspace',
     title: 'Frondose workspace CLI',
     description: 'Inspect local workspace records and make reviewed planning changes from a terminal.',
+    appLink: {view:'cli',label:'Open Frondose CLI'},
     related: ['local-cli-workspace', 'to-do-list', 'workspace-activity'],
     sections: [
       { id: 'start', title: 'Connect to the running app', paragraphs: [

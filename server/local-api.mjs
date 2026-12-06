@@ -1035,10 +1035,12 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
       const current = db.prepare(`SELECT * FROM ${resource} WHERE id=?`).get(itemId);
       if (!current) throw Object.assign(validationError(`${resource.slice(0, -1)} not found.`), { statusCode: 404 });
       if (resource === 'chats' && body.kind !== undefined && body.kind !== current.kind && isFrondoseAgentChat(db, current)) throw validationError('A Frondose Agent conversation keeps its dedicated chat type. Rename or archive it instead.');
-      if(resource==='documents'&&Object.hasOwn(body,'expected_updated_at')){if(typeof body.expected_updated_at!=='string'||body.expected_updated_at!==current.updated_at||current.archived_at)throw Object.assign(Error('This document changed elsewhere. Your draft is retained; compare it before saving again.'),{statusCode:409,errorCode:'stale_document'});delete body.expected_updated_at;}
-      if (['tasks', 'projects', 'teams'].includes(resource) && Object.hasOwn(body, 'expected_updated_at')) {
-        if (typeof body.expected_updated_at !== 'string' || body.expected_updated_at !== current.updated_at || current.archived_at) {
-          throw Object.assign(Error('This item changed elsewhere. Read it again before saving.'), { statusCode: 409, errorCode: 'stale_record' });
+      if (['workspaces', 'documents', 'tasks', 'projects', 'teams', 'milestones'].includes(resource) && Object.hasOwn(body, 'expected_updated_at')) {
+        const restoring = body.archived_at === null && Object.entries(body).every(([key, value]) =>
+          value === undefined || ['workspace_id', 'expected_updated_at', 'archived_at', 'workspaceId', 'archivedAt'].includes(key));
+        if (typeof body.expected_updated_at !== 'string' || body.expected_updated_at !== current.updated_at || Boolean(current.archived_at) !== restoring) {
+          const document = resource === 'documents';
+          throw Object.assign(Error(document ? 'This document changed elsewhere. Your draft is retained; compare it before saving again.' : 'This item changed elsewhere. Read it again before saving.'), { statusCode: 409, errorCode: document ? 'stale_document' : 'stale_record' });
         }
         delete body.expected_updated_at;
       }
@@ -1091,7 +1093,7 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
         for (const task of graph.values()) if (task.project_id === itemId && !visited.has(task.id)) { const nodes = inspectRouteGraph(graph, task); authorizeRouteNodes(nodes, { actor, allowed: access.allowed, write: true }); nodes.forEach(node => visited.add(node.id)); }
       }
       const previousStamp = Date.parse(current.updated_at);
-      const stamp = ['documents', 'tasks', 'projects', 'teams'].includes(resource) && Number.isFinite(previousStamp)
+      const stamp = ['documents', 'tasks', 'projects', 'teams', 'workspaces', 'milestones'].includes(resource) && Number.isFinite(previousStamp)
         ? new Date(Math.max(Date.now(), previousStamp + 1)).toISOString() : now();
       db.prepare(`UPDATE ${resource} SET ${fields.map((field) => `${field}=?`).join(',')},updated_at=? WHERE id=?`)
         .run(...fields.map((field) => dbValue(field, record[field])), stamp, itemId);
@@ -1610,8 +1612,8 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
       product.checkOwner(actor);
       const cliWrite = product.local && actor?.id === 'local-owner'
         && req.headers['x-frondose-client'] === 'app-cli-v1'
-        && (req.method === 'POST' && ['/workspaces', '/projects', '/tasks', '/teams', '/documents', '/chats', '/local-todos', '/local-todos/edit', '/local-todos/move', '/local-todos/archive', '/local-todos/restore'].includes(path)
-          || req.method === 'PATCH' && (['/cli-settings', '/work-plan'].includes(path) || /^\/(projects|tasks|teams|documents)\/[A-Za-z0-9_-]+$/.test(path)));
+        && (req.method === 'POST' && ['/workspaces', '/projects', '/tasks', '/teams', '/documents', '/chats', '/milestones', '/local-automations/pause', '/local-todos', '/local-todos/edit', '/local-todos/move', '/local-todos/archive', '/local-todos/restore'].includes(path)
+          || req.method === 'PATCH' && (['/cli-settings', '/work-plan'].includes(path) || /^\/(workspaces|projects|tasks|teams|documents|milestones)\/[A-Za-z0-9_-]+$/.test(path)));
       // The client tag is for attribution and refresh only. It grants no
       // authority and does not bypass the update gate or collection validation.
       if (cliWrite) res.once('finish', () => { if (res.statusCode < 300) cliSyncRevision++; });
@@ -1633,6 +1635,14 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
         res.setHeader('Cache-Control', 'no-store');
         res.end(workspaceCliPackage());
         return;
+      }
+      if (path === '/cli-catalog' && req.method === 'GET' && product.local && actor?.id === 'local-owner') {
+        res.setHeader('Cache-Control', 'no-store');
+        // Keep the executable's shebang out of Vite's bundled server config.
+        // The path is fixed to the same script shipped by the CLI download.
+        const executable = new URL('../scripts/frondose.mjs', import.meta.url).href;
+        const { commandCatalog } = await import(/* @vite-ignore */ executable);
+        return send(res, 200, { commands: commandCatalog() });
       }
       if (path === '/cli-download' && req.method === 'GET' && product.local && actor?.id === 'local-owner') {
         // This path is fixed to the app's static, dependency-free CLI source,
@@ -2037,7 +2047,7 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
       if (await featureRoute({ db, req, res, path, url, readBody, send, snapshot, actor, allowed: access.allowed })) return;
       if (req.method === 'POST' && path === '/import') return send(res, 201, { result: importWorkspace(db, await readBody(req, 25_000_000), TABLE_CONFIG, normalizeInput, dbValue, validateCustomFields), bootstrap: snapshot(db) });
       if (req.method === 'GET' && (path === '/bootstrap' || path === '/snapshot')) return send(res, 200, snapshot(db));
-      if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, localOnly: !deployment.hosted, database: 'ready', ...(product.local ? { product: product.descriptor, appCli: 1, appCliGuardedEdits: 1, appCliSettings: 1, appCliAreaEdits: 1 } : {}) });
+      if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, localOnly: !deployment.hosted, database: 'ready', ...(product.local ? { product: product.descriptor, appCli: 1, appCliGuardedEdits: 1, appCliSettings: 1, appCliAreaEdits: 1, appCliRecordLifecycle: 1 } : {}) });
       if (req.method === 'GET' && path === '/export') {
         const data = snapshot(db);
         const workspaceId = url.searchParams.get('workspace_id');

@@ -4,12 +4,14 @@ import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { dirname } from 'node:path';
 import { once } from 'node:events';
 import { promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { completionCandidates, runFrondoseCli } from '../scripts/frondose.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { commandCatalog, completionCandidates, runFrondoseCli } from '../scripts/frondose.mjs';
 import { createFrondoseStore } from '../src/data/frondoseStore.js';
 import { createLocalApi } from '../server/local-api.mjs';
 
@@ -19,7 +21,7 @@ const exec = promisify(execFile);
 test('CLI completion is offline, follows the catalog, and never suggests a contradictory write flag', async () => {
   const fetcher = () => assert.fail('completion contacted the host');
   assert.deepEqual(completionCandidates(['wo']), ['workspace']);
-  assert.deepEqual(completionCandidates(['workspace', '']), ['list', 'show', 'create']);
+  assert.deepEqual(completionCandidates(['workspace', '']), ['list', 'show', 'create', 'update']);
   assert.deepEqual(completionCandidates(['todo', 'move', '--status', 'f']), ['finished']);
   assert.deepEqual(completionCandidates(['todo', 'move', '--status', '=', 'i']), ['in-progress']);
   assert.deepEqual(completionCandidates(['todo', 'move', '--status=f']), ['--status=finished']);
@@ -46,7 +48,7 @@ for (const shell of ['bash', 'zsh']) test(`generated ${shell} adapter passes quo
   const result = await exec(executable, shell === 'bash' ? ['--noprofile', '--norc', '-c', setup + adapter] : ['-f', '-c', setup + adapter],
     { env: { PATH: process.env.PATH || '', FRONDOSE_TEST_NODE: process.execPath, FRONDOSE_TEST_SCRIPT: script, FRONDOSE_TEST_COMPLETION: scriptFile }, timeout: 5000 });
   assert.equal(result.stderr, '');
-  assert.deepEqual(result.stdout.trim().split(/\r?\n/), ['urgent-important', 'urgent', 'list', 'show', 'create']);
+  assert.deepEqual(result.stdout.trim().split(/\r?\n/), ['urgent-important', 'urgent', 'list', 'show', 'create', 'update']);
 });
 
 test('help and preview do not read or write the host, and a write requires an explicit choice', async () => {
@@ -109,9 +111,12 @@ test('real CLI commands and the live workspace store share the guarded local hos
   await once(server, 'listening');
   const port = server.address().port;
   const base = `http://127.0.0.1:${port}`;
+  let entry = script;
+  const exercised = new Set();
   const command = async (...args) => {
-    const result = await exec(process.execPath, [script, ...args, '--port', String(port), '--json']);
+    const result = await exec(process.execPath, [entry, ...args, '--port', String(port), '--json']);
     assert.equal(result.stderr, '');
+    if (!args.includes('--dry-run')) exercised.add(args[0] === 'dashboard' ? 'dashboard' : args.slice(0,2).join(' '));
     return JSON.parse(result.stdout);
   };
   async function get(route) {
@@ -133,7 +138,8 @@ test('real CLI commands and the live workspace store share the guarded local hos
   assert.equal(archive.status, 200);
   assert.equal(archive.headers.get('content-type'), 'application/gzip');
   assert.equal(archive.headers.get('content-disposition'), 'attachment; filename="frondose-cli.tgz"');
-  const packaged = readCliTar(Buffer.from(await archive.arrayBuffer()));
+  const archiveBytes=Buffer.from(await archive.arrayBuffer());
+  const packaged = readCliTar(archiveBytes);
   assert.deepEqual([...packaged.keys()], ['package/package.json', 'package/frondose.mjs', 'package/frondose-tui.mjs']);
   const metadata = JSON.parse(packaged.get('package/package.json').data);
   assert.equal(metadata.private, true);
@@ -145,6 +151,19 @@ test('real CLI commands and the live workspace store share the guarded local hos
   assert.deepEqual(packaged.get('package/frondose.mjs').data, await readFile(script));
   assert.deepEqual(packaged.get('package/frondose-tui.mjs').data, await readFile(new URL('../scripts/frondose-tui.mjs', import.meta.url)));
   assert.equal((await fetch(base + '/api/cli-package', { headers: { Origin: 'https://unrelated.example' } })).status, 403);
+  const tarPath=join(dir,'frondose-cli.tgz'), prefix=join(dir,'npm-prefix');
+  await writeFile(tarPath,archiveBytes);
+  const npmPath=process.env.npm_execpath || (process.platform==='win32' ? join(dirname(process.execPath),'node_modules','npm','bin','npm-cli.js') : null);
+  const npmArgs=['install','--prefix',prefix,'--global','--offline','--ignore-scripts','--no-audit','--no-fund',tarPath];
+  await exec(npmPath ? process.execPath : 'npm', npmPath ? [npmPath,...npmArgs] : npmArgs, {
+    env:{...process.env,NPM_CONFIG_CACHE:join(dir,'npm-cache'),NPM_CONFIG_USERCONFIG:join(dir,'test-npmrc')},timeout:30_000,
+  });
+  entry=join(prefix,...(process.platform==='win32'?[]:['lib']),'node_modules','frondose-workspace-cli','frondose.mjs');
+  assert.match((await exec(process.execPath,[entry,'help'])).stdout,/Frondose · local workspace CLI/);
+  exercised.clear();
+  assert.ok((await command('workspace','list')).items.some(item=>item.id===workspace));
+  assert.deepEqual((await get('cli-catalog')).commands,commandCatalog());
+  assert.equal((await fetch(base+'/api/cli-catalog',{headers:{Origin:'https://unrelated.example'}})).status,403);
   const draft = await command('route', 'create', ...scope, '--title', 'Do not save', '--dry-run');
   assert.equal(draft.validated_by_host, false);
   assert.equal((await get('cli-sync')).revision, 0);
@@ -326,4 +345,48 @@ test('real CLI commands and the live workspace store share the guarded local hos
   const logs = await command('logs', 'list', '--date', new Date().toISOString().slice(0,10));
   assert.ok(logs.items.some(item => item.label));
   assert.doesNotMatch(JSON.stringify(logs), /Private workspace brief|Fixture To Do|Fixture local note/);
+  assert.ok((await command('settings','list')).settings.some(item=>item.key==='appearance.theme'));
+  assert.ok((await command('area','list',...scope)).items.some(item=>item.id===area.item.id));
+  assert.ok((await command('project','list',...scope)).items.some(item=>item.id===project.item.id));
+  assert.ok((await command('document','list',...scope)).items.some(item=>item.id===brief.id));
+  assert.equal((await command('todo','show',...scope,'--id',rich.id)).item.version,2);
+  const checklistCommand=(verb,version,...args)=>command('todo','checklist-'+verb,...scope,'--id',rich.id,'--version',String(version),'--item-id','new-qa-step',...args,'--apply');
+  const added=await checklistCommand('add',2,'--text','Check CLI output');
+  assert.equal(added.item.checklist.at(-1).done,false);
+  const checked=await checklistCommand('set',3,'--done','true');
+  assert.equal(checked.item.checklist.at(-1).done,true);
+  assert.deepEqual((await checklistCommand('remove',4)).item.checklist,rich.checklist);
+  const wsBefore=(await command('workspace','show','--workspace',newWorkspace.item.id)).item;
+  const wsUpdated=await command('workspace','update','--id',wsBefore.id,'--expect-updated-at',wsBefore.updated_at,'--description','Edited through CLI','--apply');
+  assert.equal(wsUpdated.item.description,'Edited through CLI');
+  const milestone=(await command('milestone','create',...scope,'--project',project.item.id,'--title','Final review','--target-date','2027-01-18','--apply')).item;
+  const mile=(await command('milestone','show',...scope,'--id',milestone.id)).item;
+  assert.equal(mile.target_date,'2027-01-18');
+  assert.equal((await command('milestone','update',...scope,'--id',mile.id,'--expect-updated-at',mile.updated_at,'--status','completed','--apply')).item.status,'completed');
+  assert.equal((await command('milestone','list',...scope,'--project',project.item.id,'--status','completed')).items[0].id,mile.id);
+  for(const [name,id] of [['route',routeId],['document',brief.id],['milestone',mile.id],['project',project.item.id],['area',area.item.id]]){
+    const getRow=async (archived=false)=>(await command(name,'show',...scope,'--id',id,...(archived?['--archived']:[]))).item;
+    const row=await getRow();
+    await command(name,'archive',...scope,'--id',id,'--expect-updated-at',row.updated_at,'--apply');
+    const archived=await getRow(true);
+    assert.ok(archived.archived_at);
+    await assert.rejects(command(name,'restore',...scope,'--id',id,'--expect-updated-at',row.updated_at,'--apply'));
+    assert.equal((await command(name,'restore',...scope,'--id',id,'--expect-updated-at',archived.updated_at,'--apply')).item.archived_at,null);
+    assert.equal((await getRow()).id,id);
+  }
+  const automation='fixture-automation-cli';
+  const db=new DatabaseSync(api.dbPath);
+  try {
+    const stamp=new Date().toISOString(),due=new Date(Date.now()+86_400_000).toISOString();
+    db.prepare(`INSERT INTO local_cli_automations (id,workspace_id,project_id,route_id,provider_id,title,binding_version,snapshot_hash,route_version,timezone,recurrence,next_due,state,request_id,request_hash,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(automation,workspace,project.item.id,routeId,'codex','QA schedule','fixture','fixture',1,'UTC','daily',due,'active','fixture','fixture',stamp,stamp);
+    db.prepare('INSERT INTO local_cli_automation_runs (id,automation_id,workspace_id,due_key,status,reason,created_at) VALUES (?,?,?,?,?,?,?)').run('fixture-run',automation,workspace,'fixture','completed','Do not expose internal reason',stamp);
+  } finally {db.close();}
+  assert.equal((await command('automation','show',...scope,'--id',automation)).item.version,1);
+  const receipt=await command('automation','runs',...scope,'--automation',automation,'--limit','1');
+  assert.equal(receipt.items[0].status,'completed');
+  assert.equal(receipt.items[0].reason,undefined);
+  assert.equal((await command('automation','pause',...scope,'--id',automation,'--version','1','--apply')).item.state,'paused');
+  assert.equal((await command('automation','show',...scope,'--id',automation)).item.version,2);
+  assert.deepEqual([...exercised].sort(), commandCatalog().map(item=>item.name).sort(), 'Every catalog command must have a successful installed-package fixture');
 });

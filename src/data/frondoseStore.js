@@ -84,6 +84,7 @@ export function createFrondoseStore(api) {
         cliCursor = result;
         globalThis.window?.dispatchEvent(new Event('frondose:external-todos-changed'));
         globalThis.window?.dispatchEvent(new Event('frondose:external-work-plan-changed'));
+        globalThis.window?.dispatchEvent(new Event('frondose:external-automations-changed'));
       }
     } catch (error) {
       // Older local hosts continue using the ordinary refresh cadence.
@@ -189,6 +190,15 @@ export function createFrondoseStore(api) {
 
   function mutation(name, collection) {
     return (...args) => {
+      // Quick edits don't own a long-lived form. Capture the visible
+      // revision when the user acts; never read a newer revision later from
+      // the queued request. Editors with drafts provide their own snapshot.
+      if (canonicalData?.meta?.product?.edition === 'local' && name.startsWith('update')
+        && ['workspaces','projects','tasks','teams','documents','milestones'].includes(collection)
+        && args[1] && !Object.hasOwn(args[1], 'expected_updated_at')) {
+        const stamp = canonicalData[collection]?.find(item => item.id === args[0])?.updated_at;
+        if (stamp) args[1] = { ...args[1], expected_updated_at: stamp };
+      }
       const id = ++operationId;
       revision += 1;
       const preview = optimisticChange(name, args, collection);
