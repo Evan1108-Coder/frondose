@@ -94,6 +94,7 @@ const JSON_FIELDS = new Set([
   'payload_json', 'value_json',
   'context_source_ids_json',
 ]);
+const REVISIONED_COLLECTIONS = new Set(['workspaces','documents','tasks','projects','teams','milestones','memory_notes']);
 
 const TABLE_CONFIG = {
   workspaces: {
@@ -577,7 +578,7 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
   const deployment = (testSupport?.createDeploymentPolicy ?? createDeploymentPolicy)(integrationOptions.env);
   const product = createLocalProductPolicy({ mode: productMode, hosted: deployment.hosted });
   const cliSyncInstance = randomUUID();
-  let cliSyncRevision = 0;
+  let cliSyncRevision = 0, cliFileRevision = 0;
   const externalConnectionsPaused = deployment.hosted || integrationOptions.externalConnectionsPaused !== false;
   let store = createDatabase(dataDir, { seedMode });
   let identity, governance, access, connectionPlatform, aiConnections, copilotBridge, hostedCopilot, runnerConnections, agentRunnerSettings;
@@ -1035,7 +1036,7 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
       const current = db.prepare(`SELECT * FROM ${resource} WHERE id=?`).get(itemId);
       if (!current) throw Object.assign(validationError(`${resource.slice(0, -1)} not found.`), { statusCode: 404 });
       if (resource === 'chats' && body.kind !== undefined && body.kind !== current.kind && isFrondoseAgentChat(db, current)) throw validationError('A Frondose Agent conversation keeps its dedicated chat type. Rename or archive it instead.');
-      if (['workspaces', 'documents', 'tasks', 'projects', 'teams', 'milestones'].includes(resource) && Object.hasOwn(body, 'expected_updated_at')) {
+      if (REVISIONED_COLLECTIONS.has(resource) && Object.hasOwn(body, 'expected_updated_at')) {
         const restoring = body.archived_at === null && Object.entries(body).every(([key, value]) =>
           value === undefined || ['workspace_id', 'expected_updated_at', 'archived_at', 'workspaceId', 'archivedAt'].includes(key));
         if (typeof body.expected_updated_at !== 'string' || body.expected_updated_at !== current.updated_at || Boolean(current.archived_at) !== restoring) {
@@ -1093,7 +1094,7 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
         for (const task of graph.values()) if (task.project_id === itemId && !visited.has(task.id)) { const nodes = inspectRouteGraph(graph, task); authorizeRouteNodes(nodes, { actor, allowed: access.allowed, write: true }); nodes.forEach(node => visited.add(node.id)); }
       }
       const previousStamp = Date.parse(current.updated_at);
-      const stamp = ['documents', 'tasks', 'projects', 'teams', 'workspaces', 'milestones'].includes(resource) && Number.isFinite(previousStamp)
+      const stamp = REVISIONED_COLLECTIONS.has(resource) && Number.isFinite(previousStamp)
         ? new Date(Math.max(Date.now(), previousStamp + 1)).toISOString() : now();
       db.prepare(`UPDATE ${resource} SET ${fields.map((field) => `${field}=?`).join(',')},updated_at=? WHERE id=?`)
         .run(...fields.map((field) => dbValue(field, record[field])), stamp, itemId);
@@ -1610,16 +1611,17 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
       }
       const actor = requestActor(req);
       product.checkOwner(actor);
-      const cliWrite = product.local && actor?.id === 'local-owner'
-        && req.headers['x-frondose-client'] === 'app-cli-v1'
-        && (req.method === 'POST' && ['/workspaces', '/projects', '/tasks', '/teams', '/documents', '/chats', '/milestones', '/local-automations/pause', '/local-todos', '/local-todos/edit', '/local-todos/move', '/local-todos/archive', '/local-todos/restore'].includes(path)
-          || req.method === 'PATCH' && (['/cli-settings', '/work-plan'].includes(path) || /^\/(workspaces|projects|tasks|teams|documents|milestones)\/[A-Za-z0-9_-]+$/.test(path)));
+      const cliClient = product.local && actor?.id === 'local-owner' && req.headers['x-frondose-client'] === 'app-cli-v1';
+      const cliFileWrite = cliClient && req.method === 'PUT' && path === '/directory-workspace/file';
+      const cliWrite = cliFileWrite || cliClient
+        && (req.method === 'POST' && ['/workspaces', '/projects', '/tasks', '/teams', '/documents', '/chats', '/milestones', '/memory-notes', '/local-automations/pause', '/local-todos', '/local-todos/edit', '/local-todos/move', '/local-todos/archive', '/local-todos/restore'].includes(path)
+          || req.method === 'PATCH' && (['/cli-settings', '/work-plan'].includes(path) || /^\/(workspaces|projects|tasks|teams|documents|milestones|memory-notes)\/[A-Za-z0-9_-]+$/.test(path)));
       // The client tag is for attribution and refresh only. It grants no
       // authority and does not bypass the update gate or collection validation.
-      if (cliWrite) res.once('finish', () => { if (res.statusCode < 300) cliSyncRevision++; });
+      if (cliWrite) res.once('finish', () => { if (res.statusCode < 300) { cliSyncRevision++; if (cliFileWrite) cliFileRevision++; } });
       Object.assign(changeContext.getStore(), { actor, recordActivity: product.local && actor?.id === 'local-owner' ? recordActivity : undefined, source: path.startsWith('/agent-actions/') ? 'Approved agent proposal' : cliWrite ? 'Frondose CLI' : 'Frondose' });
       if (path === '/cli-sync' && req.method === 'GET' && product.local && actor?.id === 'local-owner') {
-        return send(res, 200, { instance: cliSyncInstance, revision: cliSyncRevision });
+        return send(res, 200, { instance: cliSyncInstance, revision: cliSyncRevision, ...(cliFileRevision && { filesRevision: cliFileRevision }) });
       }
       if (path === '/cli-settings') {
         if (!product.local) return fail(res, 404, 'not_found', 'CLI settings are available only in the local edition.');
@@ -2047,7 +2049,7 @@ export function createLocalApi({ dataDir, seedMode = 'clean', integrationOptions
       if (await featureRoute({ db, req, res, path, url, readBody, send, snapshot, actor, allowed: access.allowed })) return;
       if (req.method === 'POST' && path === '/import') return send(res, 201, { result: importWorkspace(db, await readBody(req, 25_000_000), TABLE_CONFIG, normalizeInput, dbValue, validateCustomFields), bootstrap: snapshot(db) });
       if (req.method === 'GET' && (path === '/bootstrap' || path === '/snapshot')) return send(res, 200, snapshot(db));
-      if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, localOnly: !deployment.hosted, database: 'ready', ...(product.local ? { product: product.descriptor, appCli: 1, appCliGuardedEdits: 1, appCliSettings: 1, appCliAreaEdits: 1, appCliRecordLifecycle: 1 } : {}) });
+      if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, localOnly: !deployment.hosted, database: 'ready', ...(product.local ? { product: product.descriptor, appCli: 1, appCliGuardedEdits: 1, appCliSettings: 1, appCliAreaEdits: 1, appCliRecordLifecycle: 1, appCliPlanningRecords: 1, appCliDesktopReads: 1 } : {}) });
       if (req.method === 'GET' && path === '/export') {
         const data = snapshot(db);
         const workspaceId = url.searchParams.get('workspace_id');

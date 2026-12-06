@@ -12,7 +12,7 @@ jobs:
   cli:
     name: CLI on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -33,7 +33,35 @@ jobs:
         run: node --test --test-force-exit tests/frondose-cli-pty.test.mjs tests/frondose-cli-tui.test.mjs
       - name: Local host writes, conflict handling and sync
         run: node --test tests/frondose-app-cli.test.mjs tests/frondose-cli-settings.test.mjs tests/frontend-data.test.mjs tests/local-navigation.test.mjs
+      - name: Command option variants and rejection paths
+        run: node --test tests/frondose-cli-variations.test.mjs
       - name: CLI tab navigation and field catalog
         run: node --test tests/help-sidebar-mobile.test.mjs tests/field-inventory.test.mjs
       - name: Build the in-app CLI tab
         run: npm run build
+      - name: Build and install actual Mac DMGs
+        if: runner.os == 'macOS'
+        timeout-minutes: 18
+        shell: bash
+        run: |
+          set -euo pipefail
+          arch="$(node -p 'process.arch')"
+          export FRONDOSE_DESKTOP_OUTPUT_DIR=dist-desktop-cli-qa
+          export FRONDOSE_DESKTOP_BUILD_VERSION=0.1.20
+          npm run desktop:dist -- --mac "--$arch"
+          node scripts/desktop-smoke.mjs --packaged
+          qa="$(mktemp -d)"
+          mkdir "$qa/old-mount" "$qa/new-mount" "$qa/old-install" "$qa/new-install"
+          trap 'hdiutil detach "$qa/new-mount" >/dev/null 2>&1 || true; hdiutil detach "$qa/old-mount" >/dev/null 2>&1 || true' EXIT
+          case "$arch" in
+            arm64) expected=1c86030394733bbee5f26bd4e16405a453656c8366a69d49970bcffd9b2167af; new=Frondose-0.1.20-arm64.dmg ;;
+            x64) expected=b5845dd8a3d0453f36422f6ef8d147b38c80b7cf53ecb53d2d78b00123063720; new=Frondose-0.1.20.dmg ;;
+            *) exit 1 ;;
+          esac
+          curl --proto '=https' --fail --silent --show-error --output "$qa/public.dmg" "https://frondose.com/downloads/frondose-0.1.19/Frondose-0.1.19-mac-$arch.dmg"
+          printf '%s  %s\n' "$expected" "$qa/public.dmg" | shasum -a 256 -c
+          hdiutil attach -readonly -nobrowse -mountpoint "$qa/old-mount" "$qa/public.dmg"
+          hdiutil attach -readonly -nobrowse -mountpoint "$qa/new-mount" "$FRONDOSE_DESKTOP_OUTPUT_DIR/$new"
+          ditto "$qa/old-mount/Frondose.app" "$qa/old-install/Frondose.app"
+          ditto "$qa/new-mount/Frondose.app" "$qa/new-install/Frondose.app"
+          node tests/qa-mac-upgrade.mjs "$qa/old-install/Frondose.app" "$qa/new-install/Frondose.app"

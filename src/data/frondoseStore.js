@@ -81,10 +81,13 @@ export function createFrondoseStore(api) {
       const beforeRefresh = revision;
       const refreshed = await refreshEvents();
       if (refreshed !== null && beforeRefresh === revision && !snapshot.pendingMutations) {
+        const fileChanges = (cliCursor?.filesRevision ?? 0) !== (result.filesRevision ?? 0)
+          || (cliCursor && cliCursor.instance !== result.instance);
         cliCursor = result;
         globalThis.window?.dispatchEvent(new Event('frondose:external-todos-changed'));
         globalThis.window?.dispatchEvent(new Event('frondose:external-work-plan-changed'));
         globalThis.window?.dispatchEvent(new Event('frondose:external-automations-changed'));
+        if (fileChanges) globalThis.window?.dispatchEvent(new Event('frondose:external-workspace-files-changed'));
       }
     } catch (error) {
       // Older local hosts continue using the ordinary refresh cadence.
@@ -194,7 +197,7 @@ export function createFrondoseStore(api) {
       // revision when the user acts; never read a newer revision later from
       // the queued request. Editors with drafts provide their own snapshot.
       if (canonicalData?.meta?.product?.edition === 'local' && name.startsWith('update')
-        && ['workspaces','projects','tasks','teams','documents','milestones'].includes(collection)
+        && ['workspaces','projects','tasks','teams','documents','milestones','memory_notes'].includes(collection)
         && args[1] && !Object.hasOwn(args[1], 'expected_updated_at')) {
         const stamp = canonicalData[collection]?.find(item => item.id === args[0])?.updated_at;
         if (stamp) args[1] = { ...args[1], expected_updated_at: stamp };

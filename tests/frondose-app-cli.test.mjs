@@ -364,7 +364,42 @@ test('real CLI commands and the live workspace store share the guarded local hos
   assert.equal(mile.target_date,'2027-01-18');
   assert.equal((await command('milestone','update',...scope,'--id',mile.id,'--expect-updated-at',mile.updated_at,'--status','completed','--apply')).item.status,'completed');
   assert.equal((await command('milestone','list',...scope,'--project',project.item.id,'--status','completed')).items[0].id,mile.id);
-  for(const [name,id] of [['route',routeId],['document',brief.id],['milestone',mile.id],['project',project.item.id],['area',area.item.id]]){
+  const beforePlanning=(await get('cli-sync')).revision;
+  const memory=(await command('memory','create',...scope,'--project',project.item.id,'--title','Fixture decision','--content','Keep tests local.','--apply')).item;
+  assert.equal(memory.content,'Keep tests local.');
+  assert.equal((await command('memory','list',...scope,'--project',project.item.id,'--search','fixture')).items[0].id,memory.id);
+  const note=(await command('memory','show',...scope,'--id',memory.id)).item;
+  await assert.rejects(command('memory','show','--workspace',newWorkspace.item.id,'--id',note.id));
+  const noteFromApp=await fetch(`${base}/api/memory-notes/${note.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({workspace_id:workspace,expected_updated_at:note.updated_at,content:'Changed in Frondose.'})});
+  assert.equal(noteFromApp.status,200);
+  await assert.rejects(command('memory','update',...scope,'--id',note.id,'--expect-updated-at',note.updated_at,'--clear-content','--apply'),/changed elsewhere/);
+  const updatedNote=(await command('memory','show',...scope,'--id',note.id)).item;
+  assert.equal(updatedNote.content,'Changed in Frondose.');
+  assert.equal((await command('memory','update',...scope,'--id',note.id,'--expect-updated-at',updatedNote.updated_at,'--clear-content','--apply')).item.content,'');
+  assert.equal((await get('cli-sync')).revision,beforePlanning+2);
+
+  const planned=(await command('project','create',...scope,'--name','Launch checkpoint','--status','active','--goal','Pass the installer tests','--lead','Release reviewer','--start-date','2026-12-06','--target-date','2026-12-12','--apply')).item;
+  const plannedBefore=(await command('project','show',...scope,'--id',planned.id)).item;
+  assert.equal(plannedBefore.start_date,'2026-12-06');
+  assert.equal(plannedBefore.goal,'Pass the installer tests');
+  assert.equal(plannedBefore.lead,'Release reviewer');
+  const cleared=(await command('project','update',...scope,'--id',planned.id,'--expect-updated-at',plannedBefore.updated_at,'--clear-start-date','--clear-target-date','--clear-goal','--clear-lead','--apply')).item;
+  assert.deepEqual([cleared.start_date,cleared.target_date,cleared.goal,cleared.lead],[null,null,'','']);
+  const datedRoute=(await command('route','create',...scope,'--title','Dated route','--status','ready','--priority','high','--due-date','2026-12-12','--apply')).item;
+  const dateBefore=(await command('route','show',...scope,'--id',datedRoute.id)).item;
+  assert.equal(dateBefore.due_at,new Date('2026-12-12T12:00:00').toISOString());
+  assert.equal((await command('route','update',...scope,'--id',datedRoute.id,'--expect-updated-at',dateBefore.updated_at,'--clear-due-date','--apply')).item.due_at,null);
+  const datedTodo=(await command('todo','create',...scope,'--title','Dated to-do','--start-date','2026-12-06','--deadline','2026-12-12','--status','finished','--apply')).item;
+  assert.deepEqual([datedTodo.start_date,datedTodo.deadline,datedTodo.status],['2026-12-06','2026-12-12','finished']);
+  let todoCheckpoint=datedTodo;
+  for (const status of ['in-progress','finished']) for (const priority of ['urgent-important','urgent','important','neither']) {
+    const updated=(await command('todo','move',...scope,'--id',todoCheckpoint.id,'--version',String(todoCheckpoint.version),'--status',status,'--priority',priority,'--apply')).item;
+    assert.deepEqual([updated.status,updated.priority,updated.version],[status,priority,todoCheckpoint.version+1]);
+    assert.equal((await command('todo','list',...scope,'--status',status,'--priority',priority,'--search','Dated to-do')).items[0].id,updated.id);
+    todoCheckpoint=updated;
+  }
+
+  for(const [name,id] of [['route',routeId],['document',brief.id],['milestone',mile.id],['memory',note.id],['project',project.item.id],['area',area.item.id]]){
     const getRow=async (archived=false)=>(await command(name,'show',...scope,'--id',id,...(archived?['--archived']:[]))).item;
     const row=await getRow();
     await command(name,'archive',...scope,'--id',id,'--expect-updated-at',row.updated_at,'--apply');
@@ -388,5 +423,50 @@ test('real CLI commands and the live workspace store share the guarded local hos
   assert.equal(receipt.items[0].reason,undefined);
   assert.equal((await command('automation','pause',...scope,'--id',automation,'--version','1','--apply')).item.state,'paused');
   assert.equal((await command('automation','show',...scope,'--id',automation)).item.version,2);
+  const listedSettings=await command('settings','list');
+  let revision=listedSettings.revision;
+  for (const setting of listedSettings.settings) {
+    const kind=setting.type==='boolean'?'--boolean':'--value';
+    for (const value of setting.choices ?? [false,true]) {
+      const result=await command('settings','set','--key',setting.key,kind,String(value),'--expect-revision',revision,'--apply');
+      assert.equal(result.setting.value,value);
+      revision=result.revision;
+    }
+  }
+  assert.equal((await command('settings','list')).revision,revision);
+  const runtime=await command('runtime','show');
+  assert.equal(runtime.host.architecture,process.arch);
+  const providers=await command('provider','list','--state','not_found');
+  assert.ok(providers.items.some(item=>item.id==='codex'));
+  assert.deepEqual((await command('provider','show','--id','codex')).provider,providers.items.find(item=>item.id==='codex'));
+  assert.deepEqual((await command('provider','list','--state','installed')).items,[]);
+  const root=await mkdtemp(join(tmpdir(),'frondose-cli-directory-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const bindingBefore=(await command('directory','show',...scope)).directory;
+  assert.equal(bindingBefore.bound,false);
+  const bound=await fetch(base+'/api/directory-workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({workspace_id:workspace,project_id:project.item.id,path:root,confirmed:true})});
+  assert.equal(bound.status,200);
+  const directory=(await command('directory','show',...scope)).directory;
+  assert.equal(directory.ready,true);
+  const fileArgs=['--path','Release brief.md','--expect-binding',directory.binding.version];
+  const beforeFiles=(await get('cli-sync')).revision;
+  assert.equal((await command('file','create',...scope,...fileArgs,'--content','No disk change','--dry-run')).validated_by_host,false);
+  assert.equal((await command('file','list',...scope,'--limit','1')).total,0);
+  const createdFile=(await command('file','create',...scope,...fileArgs,'--content','A tested launch brief','--apply')).item;
+  assert.equal(await readFile(join(root,'Release brief.md'),'utf8'),'A tested launch brief');
+  assert.equal((await command('file','list',...scope)).items[0].path,createdFile.path);
+  assert.equal((await command('file','search',...scope,'--query','release','--mode','names')).items[0].path,createdFile.path);
+  assert.equal((await command('file','search',...scope,'--query','tested launch','--mode','contents')).items[0].line,1);
+  assert.equal((await command('file','show',...scope,...fileArgs)).item.version,createdFile.version);
+  await assert.rejects(command('file','create',...scope,...fileArgs,'--content','Do not replace','--apply'),/Refresh the file/);
+  const patchFile=(await command('file','update',...scope,...fileArgs,'--expect-file-version',createdFile.version,'--content','CLI edit with revision','--apply')).item;
+  await assert.rejects(command('file','update',...scope,...fileArgs,'--expect-file-version',createdFile.version,'--clear-content','--apply'),/changed on disk/);
+  await assert.rejects(command('file','show',...scope,'--path','../private.txt','--expect-binding',directory.binding.version),/relative workspace path/);
+  await assert.rejects(command('file','show',...scope,'--path','.env','--expect-binding',directory.binding.version),/private files/);
+  await assert.rejects(command('file','show',...scope,'--path',createdFile.path,'--expect-binding','old-binding'),/directory selection changed/);
+  assert.deepEqual([ (await get('cli-sync')).revision-beforeFiles,(await get('cli-sync')).filesRevision ],[2,2]);
+  const guiFile=await fetch(base+'/api/directory-workspace/file',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({workspace_id:workspace,path:createdFile.path,expected_binding_version:directory.binding.version,expected_version:patchFile.version,content:'Desktop edit',confirmed:true})});
+  assert.equal(guiFile.status,200);
+  assert.equal((await command('file','show',...scope,...fileArgs)).item.content,'Desktop edit');
   assert.deepEqual([...exercised].sort(), commandCatalog().map(item=>item.name).sort(), 'Every catalog command must have a successful installed-package fixture');
 });

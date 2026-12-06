@@ -174,7 +174,7 @@ export function EntityDialog({ kind, item, defaults = {}, onClose }) {
           content: form.content,
           project_id: form.project_id || null,
         };
-      if (item && ['workspace', 'project', 'task'].includes(kind) && draftRevision.current) input.expected_updated_at = draftRevision.current;
+      if (item && ['workspace', 'project', 'task', 'memory'].includes(kind) && draftRevision.current) input.expected_updated_at = draftRevision.current;
       const result = item
         ? await frondoseActions[`update${actions[kind]}`](item.id, input)
         : await frondoseActions[`create${actions[kind]}`](input);

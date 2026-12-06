@@ -15,6 +15,21 @@ const planKey = description => ({ description, pattern: /^(todo|route):[A-Za-z0-
 const dateOption = description => ({ description, pattern: /^\d{4}-\d{2}-\d{2}$/ });
 const milestoneStatus = choice('Milestone status.', 'planned', 'in_progress', 'completed');
 const scheduleState = choice('Schedule state.', 'active', 'paused', 'finished');
+const projectState = choice('Project status.', 'planned', 'active', 'paused', 'completed', 'cancelled');
+const routeStage = choice('Route stage.', 'backlog', 'ready', 'in_progress', 'review', 'blocked', 'done', 'cancelled');
+const routePriority = choice('Route priority.', 'no_priority', 'low', 'medium', 'high', 'urgent');
+const clear = description => ({ description, boolean: true });
+const relativeFile = text('Workspace-relative file or folder path.', 2048);
+const bindingRevision = identity('Exact binding version from directory show.');
+const fileRevision = { description: 'Exact file version from file show.', pattern: /^[a-f0-9]{64}$/ };
+const projectPlanning = {
+  status: projectState, goal: text('Project goal.', 8000), lead: text('Display name of the project lead.'),
+  'start-date': dateOption('Start date in YYYY-MM-DD.'),
+  'target-date': dateOption('Target date in YYYY-MM-DD.'),
+};
+const routePlanning = {
+  status: routeStage, priority: routePriority, 'due-date': dateOption('Due date in YYYY-MM-DD.'),
+};
 const flags = {
   port: text('Frondose local port (default 4174).', 5),
   workspace: identity('An exact workspace ID from workspace list.'),
@@ -49,15 +64,15 @@ const commands = [
   { name: 'area update', help: 'Edit an exact Area version without touching appearance or members.', route: 'teams', key: 'team', update: true, write: true, fields: { name: flags.name, description: flags.description } },
   { name: 'project list', help: 'List projects in a workspace.', route: 'projects', key: 'projects', fields: { area: flags.area, status: choice('Project status filter.', 'planned', 'active', 'paused', 'completed', 'cancelled') } },
   { name: 'project show', help: 'Read one project brief.', route: 'projects', recordKey: 'project', readOne: true, required: ['id'], fields: { id: flags.id } },
-  { name: 'project create', help: 'Create a local project record; do not link or create a directory.', route: 'projects', key: 'project', write: true, required: ['name'], fields: { name: flags.name, description: flags.description, area: flags.area } },
-  { name: 'project update', help: 'Edit the name, description, or status of an exact project version.', route: 'projects', key: 'project', update: true, write: true, fields: { name: flags.name, description: flags.description, status: choice('Project status.', 'planned', 'active', 'paused', 'completed', 'cancelled') } },
+  { name: 'project create', help: 'Create a local project with its plan; do not link or create a directory.', route: 'projects', key: 'project', write: true, required: ['name'], fields: { name: flags.name, description: flags.description, area: flags.area, ...projectPlanning } },
+  { name: 'project update', help: 'Edit an exact project’s name, status or planning fields.', route: 'projects', key: 'project', update: true, write: true, fields: { name: flags.name, description: flags.description, ...projectPlanning, 'clear-start-date':clear('Clear the start date.'), 'clear-target-date':clear('Clear the target date.'), 'clear-goal':clear('Clear the goal.'), 'clear-lead':clear('Clear the project lead.') } },
   { name: 'route list', help: 'List Routes in a workspace or project.', route: 'tasks', key: 'tasks', fields: { project: flags.project, area: flags.area, status: choice('Route stage filter.', 'backlog', 'ready', 'in_progress', 'review', 'blocked', 'done', 'cancelled'), priority: choice('Route priority filter.', 'no_priority', 'low', 'medium', 'high', 'urgent') } },
   { name: 'route show', help: 'Read one Route and its saved description.', route: 'tasks', recordKey: 'task', readOne: true, required: ['id'], fields: { id: flags.id } },
-  { name: 'route create', help: 'Create a Route without launching an agent.', route: 'tasks', key: 'task', write: true, required: ['title'], fields: { title: flags.title, description: flags.description, project: flags.project, area: flags.area } },
-  { name: 'route update', help: 'Edit the title, description, priority, or stage of an exact Route version.', route: 'tasks', key: 'task', update: true, write: true, fields: { title: flags.title, description: flags.description, status: choice('Route stage.', 'backlog', 'ready', 'in_progress', 'review', 'blocked', 'done', 'cancelled'), priority: choice('Route priority.', 'no_priority', 'low', 'medium', 'high', 'urgent') } },
+  { name: 'route create', help: 'Create a Route without launching an agent.', route: 'tasks', key: 'task', write: true, required: ['title'], fields: { title: flags.title, description: flags.description, project: flags.project, area: flags.area, ...routePlanning } },
+  { name: 'route update', help: 'Edit the title, description, priority, stage, or due date of an exact Route version.', route: 'tasks', key: 'task', update: true, write: true, fields: { title: flags.title, description: flags.description, ...routePlanning, 'clear-due-date':clear('Clear the due date.') } },
   { name: 'todo list', help: 'List To Dos with their IDs and versions.', route: 'local-todos', key: 'items', fields: { area: flags.area, status: todoStatus, priority: todoPriority } },
   { name: 'todo show', help: 'Read one To Do, its checklist and deadline.', route: 'local-todos', key: 'items', readOne: true, required: ['id'], fields: { id: flags.id } },
-  { name: 'todo create', help: 'Create a To Do on the workspace board.', route: 'local-todos', write: true, required: ['title'], fields: { title: flags.title, description: flags.description, area: flags.area, priority: choice('Board priority (default neither).', 'urgent-important', 'urgent', 'important', 'neither'), 'request-id': flags['request-id'] } },
+  { name: 'todo create', help: 'Create a To Do on the workspace board.', route: 'local-todos', write: true, detailed: true, required: ['title'], fields: { title: flags.title, description: flags.description, area: flags.area, priority: todoPriority, status: todoStatus, 'start-date':dateOption('Start date in YYYY-MM-DD.'), deadline:dateOption('Deadline in YYYY-MM-DD.'), 'request-id': flags['request-id'] } },
   { name: 'todo update', help: 'Edit To Do text or dates without changing links, checklist or Area membership.', route: 'local-todos/edit', write: true, detailed: true, required: ['id', 'version'], fields: {
     id: flags.id, version: flags.version, title: flags.title, description: flags.description,
     'start-date': { description: 'Start date in YYYY-MM-DD.', pattern: /^\d{4}-\d{2}-\d{2}$/ },
@@ -79,6 +94,10 @@ const commands = [
   { name: 'document show', help: 'Read the saved content of one local document.', route: 'documents', recordKey: 'document', readOne: true, required: ['id'], fields: { id: flags.id } },
   { name: 'document create', help: 'Create a document under exactly one Area or project.', route: 'documents', key: 'document', write: true, required: ['title'], fields: { title: flags.title, content: flags.content, area: flags.area, project: flags.project } },
   { name: 'document update', help: 'Edit the title or content of an exact document version.', route: 'documents', key: 'document', update: true, write: true, fields: { title: flags.title, content: flags.content } },
+  { name: 'memory list', help: 'List user-saved Memory notes, optionally by project.', route: 'memory-notes', key: 'memory_notes', fields: { project: flags.project } },
+  { name: 'memory show', help: 'Read one exact saved Memory note.', route: 'memory-notes', recordKey: 'memory_note', readOne: true, required: ['id'], fields: { id: flags.id } },
+  { name: 'memory create', help: 'Save a local Memory note, without sending it to an agent.', route: 'memory-notes', key: 'memory_note', write: true, detailed: true, required: ['title'], fields: { title: flags.title, content: flags.content, project: flags.project } },
+  { name: 'memory update', help: 'Edit an exact saved Memory note revision.', route: 'memory-notes', key: 'memory_note', update: true, write: true, fields: { title: flags.title, content: flags.content, 'clear-content':clear('Clear the note content.') } },
   { name: 'chat list', help: 'List saved Frondose chat records (not provider CLI history).', route: 'chats', key: 'chats', fields: { project: flags.project } },
   { name: 'chat show', help: 'Read local chat metadata without fetching the transcript.', route: 'chats', recordKey: 'chat', readOne: true, required: ['id'], fields: { id: flags.id } },
   { name: 'chat create', help: 'Create an empty local chat without sending to a provider.', route: 'chats', key: 'chat', write: true, required: ['title'], fields: { title: flags.title, project: flags.project } },
@@ -87,7 +106,7 @@ const commands = [
   { name: 'milestone show', help: 'Read an exact milestone and its last saved revision.', route: 'milestones', recordKey: 'milestone', readOne: true, required: ['id'], fields: { id: flags.id } },
   { name: 'milestone create', help: 'Create a milestone in an existing project.', route: 'milestones', key: 'milestone', write: true, required: ['title', 'project'], fields: { project: flags.project, title: flags.title, description: flags.description, status: milestoneStatus, 'target-date': dateOption('Target date in YYYY-MM-DD.') } },
   { name: 'milestone update', help: 'Edit a milestone without moving it to another project.', route: 'milestones', key: 'milestone', write: true, update: true, fields: { title: flags.title, description: flags.description, status: milestoneStatus, 'target-date': dateOption('Target date in YYYY-MM-DD.'), 'clear-target-date': { description: 'Clear the target date.', boolean: true } } },
-  ...[['area','teams','team'], ['project','projects','project'], ['route','tasks','task'], ['document','documents','document'], ['milestone','milestones','milestone']].flatMap(([group, route, key]) =>
+  ...[['area','teams','team'], ['project','projects','project'], ['route','tasks','task'], ['document','documents','document'], ['milestone','milestones','milestone'], ['memory','memory-notes','memory_note']].flatMap(([group, route, key]) =>
     ['archive','restore'].map(action => ({ name: `${group} ${action}`, help: `${action === 'archive' ? 'Archive' : 'Restore'} this saved record without deleting it.`, route, key, write: true, update: true, recordAction: action, fields: {} }))),
   { name: 'plan show', help: 'Read the workspace or Area Work Plan and its revision.', plan: true, route: 'work-plan', fields: { area: flags.area } },
   { name: 'plan routes', help: 'Set whether this Work Plan includes open Routes.', plan: true, route: 'work-plan', write: true, required: ['revision', 'include'], fields: {
@@ -103,6 +122,20 @@ const commands = [
   { name: 'automation runs', help: 'List recorded automation outcomes without reading process output or prompts.', automation: 'runs', route: 'local-automations', key: 'runs', fields: { automation: identity('Filter by automation ID.') } },
   { name: 'automation pause', help: 'Pause future launches; it does not stop running work.', automation: 'pause', route: 'local-automations/pause', write: true, required: ['id','version'], fields: { id: flags.id, version: flags.version } },
   { name: 'logs list', help: 'Read redacted local support log entries for one UTC calendar date.', logs: true, unscoped: true, required: ['date'], fields: { date: dateOption('UTC date in YYYY-MM-DD.'), limit: flags.limit, offset: flags.offset } },
+  { name: 'directory show', help: 'Read the selected workspace’s linked folder, revision and active-work blockers.', fileAction: 'directory', route: 'directory-workspace', fields: {} },
+  { name: 'file list', help: 'List the root or a folder in the linked workspace directory.', fileAction:'list', route:'directory-workspace/tree', fields:{ path:relativeFile, limit:flags.limit, offset:flags.offset } },
+  { name: 'file search', help: 'Search visible file names or bounded text inside the linked directory.', fileAction:'search', route:'directory-workspace/search', required:['query'], fields:{ query:text('Search text.',200), mode:choice('Search mode.','names','contents'), limit:flags.limit, offset:flags.offset } },
+  { name: 'file show', help: 'Read a bounded UTF-8 text file in a specific linked directory revision.', fileAction:'show', route:'directory-workspace/file', required:['path','expect-binding'], fields:{ path:relativeFile, 'expect-binding':bindingRevision } },
+  ...['create','update'].map(action=>({
+    name:`file ${action}`, help:action==='create'?'Create a new Markdown file; never overwrite an existing file.':'Save reviewed text only if the linked folder and saved file are still at the exact revisions.',
+    fileAction:action, route:'directory-workspace/file', write:true,
+    required:['path','expect-binding',...(action==='update'?['expect-file-version']:[])],
+    fields:{ path:relativeFile, 'expect-binding':bindingRevision,
+      ...(action==='update'&&{'expect-file-version':fileRevision}), content:flags.content, 'clear-content':clear('Use empty file content.') },
+  })),
+  { name: 'runtime show', help:'Read the local host platform, architecture and shell. Does not run a provider.', runtimeAction:'host', route:'local-runtime', unscoped:true, fields:{} },
+  { name: 'provider list', help:'List detected local CLI installations; not accounts, quota, or credentials.', runtimeAction:'list', route:'local-runtime', unscoped:true, fields:{ state:choice('Installation state.','installed','not_found'), limit:flags.limit, offset:flags.offset } },
+  { name: 'provider show', help:'Read whether an exact provider CLI is detected. Never signs in or starts a session.', runtimeAction:'show', route:'local-runtime', unscoped:true, required:['id'], fields:{ id:flags.id } },
   { name: 'dashboard', help: 'Open a read-only workspace dashboard; use --json for scripts.', dashboard: true, fields: {} },
   { name: 'settings list', help: 'List CLI-supported personal appearance preferences and their revision.', setting: 'list', unscoped: true, fields: {} },
   { name: 'settings get', help: 'Read one supported setting with its type, choices and revision.', setting: 'get', unscoped: true, required: ['key'], fields: { key: { description: 'Exact key from settings list.', pattern: /^[a-z][a-zA-Z]*\.[a-z][a-zA-Z]*$/ } } },
@@ -122,7 +155,7 @@ function optionsFor(command) {
   return { port: flags.port, json: flags.json, ...(!command.unscoped && { workspace: flags.workspace }),
     ...command.fields, ...(command.update && { id: flags.id, 'expect-updated-at': flags['expect-updated-at'] }),
     ...(list && { search: flags.search, sort: flags.sort, order: flags.order, limit: flags.limit, offset: flags.offset }),
-    ...(command.write ? { 'dry-run': flags['dry-run'], apply: flags.apply } : !command.dashboard && !command.workspaceRecord && !command.setting && !command.plan && !command.automation && !command.logs && { archived: flags.archived }) };
+    ...(command.write ? { 'dry-run': flags['dry-run'], apply: flags.apply } : !command.dashboard && !command.workspaceRecord && !command.setting && !command.plan && !command.automation && !command.logs && !command.fileAction && !command.runtimeAction && { archived: flags.archived }) };
 }
 
 const requiredFor = (command) => [...(command.unscoped ? [] : ['workspace']),
@@ -244,35 +277,47 @@ function parseCommand(args) {
   }
   if (command.setting === 'set' && (values.value === undefined) === (values.boolean === undefined)) throw problem('Pass exactly one of --value or --boolean.');
   if (command.checklistAction === 'set' && !values.text && values.done === undefined) throw problem('Pass --text or --done.');
-  for (const field of ['date','target-date']) if (values[field]) {
+  for (const field of ['date','target-date','due-date','start-date','deadline']) if (values[field]) {
     const at = new Date(`${values[field]}T00:00:00Z`);
     if (!Number.isFinite(at.valueOf()) || at.toISOString().slice(0, 10) !== values[field]) throw problem('Use a valid calendar date.');
   }
-  if (values['target-date'] && values['clear-target-date']) throw problem('Choose either --target-date or --clear-target-date.');
+  for (const field of ['target-date','due-date','start-date','goal','lead','content']) {
+    if (values[field] && values[`clear-${field}`]) throw problem(`Choose --${field} or --clear-${field}, not both.`);
+  }
+  for (const end of ['target-date','deadline']) {
+    if (values['start-date'] && values[end] && values['start-date'] > values[end]) throw problem(`--start-date cannot be after --${end}.`);
+  }
   if (command.name === 'plan move') {
     if ((values.lane === 'tomorrow') !== Boolean(values.date)) throw problem('Pass --date only for the tomorrow lane.');
     if (values.before && (values.before === values.item || values.lane === 'unplanned')) throw problem('Choose a different card in a planned destination lane.');
   }
+  if (command.fileAction && values.path && (/^[\\/]|:/.test(values.path) || values.path.split(/[\\/]/).some(part=>!part || part==='.' || part==='..'))) throw problem('Choose a relative workspace path without dot segments.');
+  if (command.fileAction==='create' && !/\.md$/i.test(values.path)) throw problem('New files must use the .md extension.');
+  if (command.fileAction && command.write && values.content === undefined && !values['clear-content']) throw problem('Pass --content or --clear-content.');
   return { command, values, port: validatePort(values.port ?? 4174) };
 }
 
 function payloadFor(command, values, requestId) {
   const body = { workspace_id: values.workspace };
-  for (const name of ['name', 'title', 'description']) if (values[name] !== undefined) body[name] = values[name].trim();
-  if (values.content !== undefined) body.content = values.content;
+  for (const name of ['name', 'title', 'description', 'goal', 'lead']) {
+    if (values[name] !== undefined) body[name] = values[name].trim();
+    else if (values[`clear-${name}`]) body[name] = '';
+  }
+  if (values.content !== undefined || values['clear-content']) body.content = values.content ?? '';
   if (command.update) body.expected_updated_at = values['expect-updated-at'];
   if (values.status) body.status = values.status;
   if (values.priority) body.priority = values.priority;
   if (command.recordAction) body.archived_at = command.recordAction === 'restore' ? null : new Date().toISOString();
   if (values['target-date'] || values['clear-target-date']) body.target_date = values['target-date'] ?? null;
+  if (values['due-date'] || values['clear-due-date']) body.due_at = values['due-date'] ? new Date(`${values['due-date']}T12:00:00`).toISOString() : null;
   if (values.area) body.team_id = values.area;
   if (values.project) body.project_id = values.project;
   if (command.name === 'chat create') body.kind = values.project ? 'project' : 'general';
-  if (command.name === 'todo create') Object.assign(body, { priority: values.priority || 'neither', status: 'in-progress', resources: [] });
+  if (command.name === 'todo create') Object.assign(body, { priority: values.priority || 'neither', status: values.status || 'in-progress', resources: [] });
   if (values.version) Object.assign(body, { id: values.id, version: Number(values.version) });
   if (command.checklistAction) body.checklist_change = { action:command.checklistAction, id:values['item-id'], ...(values.text && {text:values.text}), ...(values.done !== undefined && {done:values.done === 'true'}) };
   for (const field of ['description', 'start-date', 'deadline']) {
-    if (values[`clear-${field}`]) body[field.replace('-', '_')] = '';
+    if (values[`clear-${field}`]) body[field.replace('-', '_')] = command.route === 'projects' && field === 'start-date' ? null : '';
     else if (field !== 'description' && values[field]) body[field.replace('-', '_')] = values[field];
   }
   if (command.name === 'todo move') Object.assign(body, { axis: values.status && values.priority ? 'combined' : values.status ? 'status' : 'priority', ...(values.status && { status: values.status }), ...(values.priority && { priority: values.priority }), ...(values['before-id'] && { before_id: values['before-id'] }) });
@@ -303,7 +348,7 @@ async function request(fetcher, port, route, { body, query, signal, method = bod
 const summary = item => Object.fromEntries(['id', 'workspace_id', 'team_id', 'project_id', 'name', 'title', 'number', 'status', 'priority', 'version', 'archived_at', 'state', 'next_due', 'recurrence', 'timezone','automation_id','automation_title','target_date']
   .filter(key => Object.hasOwn(item, key)).map(key => [key, item[key]]));
 const detail = item => ({ ...summary(item), ...Object.fromEntries(
-  ['description', 'goal', 'due_at', 'start_date', 'deadline', 'checklist', 'content', 'kind', 'pinned', 'created_at', 'updated_at']
+  ['description', 'goal', 'lead', 'due_at', 'start_date', 'deadline', 'checklist', 'content', 'kind', 'pinned', 'created_at', 'updated_at']
     .filter(key => Object.hasOwn(item, key)).map(key => [key, item[key]]),
 ) });
 
@@ -358,7 +403,8 @@ export async function runFrondoseCli(args, { fetcher = globalThis.fetch, launchD
   }
   const { command, values, port } = parseCommand(args);
   const requestId = command.write && command.route?.startsWith('local-todos') ? values['request-id'] || randomUUID() : undefined;
-  const body = command.setting === 'set' ? { key: values.key, value: values.boolean === undefined ? values.value : values.boolean === 'true', expected_revision: values['expect-revision'] }
+  const body = command.fileAction && command.write ? { workspace_id:values.workspace, path:values.path, content:values.content ?? '', expected_binding_version:values['expect-binding'], expected_version:values['expect-file-version'] ?? null, confirmed:true }
+    : command.setting === 'set' ? { key: values.key, value: values.boolean === undefined ? values.value : values.boolean === 'true', expected_revision: values['expect-revision'] }
     : command.plan && command.write ? { revision: Number(values.revision), ...(command.name === 'plan routes' ? { includeRoutes: values.include === 'true' } : { key: values.item, lane: values.lane, ...(values.before && { before: values.before }), ...(values.date && { date: values.date }) }) }
     : command.write ? payloadFor(command, values, requestId) : undefined;
   if (values['dry-run']) return { dry_run: true, command: command.name, port, ...(command.update && { id: values.id }), ...(command.plan && { workspace_id: values.workspace, ...(values.area && { team_id: values.area }) }), ...body, validated_by_host: false };
@@ -366,7 +412,9 @@ export async function runFrondoseCli(args, { fetcher = globalThis.fetch, launchD
   const health = await request(fetcher, port, 'health');
   if (health.product?.edition !== 'local' || health.localOnly !== true || health.appCli !== 1) throw problem('This port is not running a compatible local Frondose host.', 'incompatible_host');
   if (command.update && health.appCliGuardedEdits !== 1) throw problem('Update the Frondose app before editing records with this CLI.', 'incompatible_host');
+  if ((command.fileAction || command.runtimeAction) && health.appCliDesktopReads !== 1) throw problem('Update Frondose for these CLI commands.', 'incompatible_host');
   if (command.name === 'area update' && health.appCliAreaEdits !== 1) throw problem('Update Frondose for guarded Area edits.', 'incompatible_host');
+  if (command.route === 'memory-notes' && health.appCliPlanningRecords !== 1) throw problem('Update Frondose to use the local Memory commands.', 'incompatible_host');
   if ((command.recordAction || command.route === 'milestones' && command.update || command.name === 'workspace update') && health.appCliRecordLifecycle !== 1) throw problem('Update Frondose for this guarded edit.', 'incompatible_host');
   if (command.setting) {
     if (health.appCliSettings !== 1) throw problem('Update the Frondose app to use CLI settings.', 'incompatible_host');
@@ -383,6 +431,29 @@ export async function runFrondoseCli(args, { fetcher = globalThis.fetch, launchD
     workspace = current.workspace;
   }
   if (command.workspaceRecord) return { item: detail(workspace) };
+  if (command.runtimeAction) {
+    const {host,runtimes}=await request(fetcher,port,command.route);
+    if (command.runtimeAction==='host') return { host };
+    const providers=(runtimes ?? []).map(({id,title,state,installed})=>({id,title,state,installed}));
+    if (command.runtimeAction==='list') return page(providers.filter(row=>!values.state||row.state===values.state),values,100);
+    const provider=providers.find(row=>row.id===values.id);
+    if (!provider) throw problem('No provider has that ID. Run provider list.', 'record_not_found');
+    return { provider };
+  }
+  if (command.fileAction) {
+    const query={workspace_id:workspace.id, ...(values.path&&{path:values.path}), ...(values.query&&{q:values.query}),
+      ...(values.mode&&{mode:values.mode}), ...(values['expect-binding']&&{expected_binding_version:values['expect-binding']})};
+    const result=await request(fetcher,port,command.route,body?{body,method:'PUT'}:{query});
+    if (body) {
+      const {path,version,modified_at}=result;
+      return { item:{path,version,modified_at} };
+    }
+    if (command.fileAction==='list'||command.fileAction==='search') {
+      const {entries,...meta}=result;
+      return { ...meta, ...page(entries,values,200) };
+    }
+    return { [command.fileAction==='directory'?'directory':'item']:result };
+  }
   if (command.logs) {
     const { rows, truncated } = await request(fetcher, port, 'support-logs');
     return { ...page(rows.filter(row => row.recordedAt?.slice(0, 10) === values.date), values, 100), truncated };

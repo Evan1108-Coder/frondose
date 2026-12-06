@@ -60,6 +60,9 @@ frondose settings set --key appearance.reduceMotion --boolean true --expect-revi
 | --- | --- |
 | Workspaces | List, show, create, and update. Updates require the exact `updated_at` from the last read. |
 | Areas, Projects, Routes, documents, and milestones | List, show, create, update, archive, and restore. Existing-record writes require the exact `updated_at` from the last read. |
+| Memory | List by workspace or project, read, create, update, archive and restore user-saved notes. A saved note does not run an agent. |
+| Workspace files | Inspect the linked folder; list/search files and read or save bounded UTF-8 text under that root. New files are Markdown only and cannot overwrite a path. Writes require the exact directory revision and, for updates, the exact saved file revision. |
+| Runtime and providers | Report OS, architecture and shell or list installed CLI tools. Does not probe logins, inspect credentials, or open a session. |
 | To Dos | List, show, create, update text/dates, move by status/priority, archive and restore. Add, edit, complete, or remove checklist entries. Existing-record writes require a version; updates preserve other fields. |
 | Frondose chats | List, show metadata, create empty local chats and read saved messages. No provider history, sending or agent launch. |
 | Settings | Get and set an allowlist of personal display preferences with a shared revision. No credentials, permissions, or execution settings. |
@@ -69,6 +72,15 @@ frondose settings set --key appearance.reduceMotion --boolean true --expect-revi
 
 Search/sort flags only apply to supported list commands. `--offset` and
 `--limit` page the current matching result; this is not a pinned snapshot.
+Project dates, goal and lead and Route due dates support explicit clear flags.
+To Do creation accepts a first status, start date and deadline. A dry run
+validates the option syntax; the saved record and linked resources are
+checked by the running host on apply.
+Use `directory show` to get the current binding version for `--expect-binding`.
+Read with `file show` before editing; use its exact version for
+`file update --expect-file-version`. Use `--clear-content` only if the
+proposed file should be empty. File commands never link directories or
+write through a changed root, stale baseline, or unsupported file.
 Chats are read oldest-first, 50 by default; use `next_offset` to continue.
 Keep transcripts out of external logs or tools unless the user authorizes it.
 
@@ -79,10 +91,10 @@ switches the dashboard to a stacked or compact layout; typing state stays
 in the same session. The dashboard is read-only, and machine consumers
 should never allocate a TTY to use it.
 
-Project, Route, Area, milestone and document edit dialogs submit the revision
+Project, Route, Area, milestone, Memory and document edit dialogs submit the revision
 captured when editing started. Workspace-store quick controls send the revision
 visible when the user acts. Not all native or external mutation paths use a
 shared revision. Full app parity is not yet complete. The CLI does not manage
-native browser tabs, terminal or editor sessions, or all device settings.
+native browser tabs, terminal sessions, open/unsaved editor tabs, or all device settings.
 Provider sends, secrets, integration approvals, permanent deletion and other
 sensitive actions are not exposed by this version of the command catalog.
