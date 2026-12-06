@@ -58,8 +58,8 @@ frondose settings set --key appearance.reduceMotion --boolean true --expect-revi
 
 | Surface | Current commands and safeguards |
 | --- | --- |
-| Workspace and Areas | List, show and create; Areas also support revision-checked updates. |
-| Projects, Routes and documents | List, show, create, and update. Updates require the exact `updated_at` from the last read. |
+| Workspaces | List, show, create, and update. Updates require the exact `updated_at` from the last read. |
+| Areas, Projects, Routes, documents, and milestones | List, show, create, update, archive, and restore. Existing-record writes require the exact `updated_at` from the last read. |
 | To Dos | List, show, create, update text/dates, move by status/priority, archive and restore. Add, edit, complete, or remove checklist entries. Existing-record writes require a version; updates preserve other fields. |
 | Frondose chats | List, show metadata, create empty local chats and read saved messages. No provider history, sending or agent launch. |
 | Settings | Get and set an allowlist of personal display preferences with a shared revision. No credentials, permissions, or execution settings. |
@@ -82,6 +82,7 @@ should never allocate a TTY to use it.
 Project, Route, Area, milestone and document edit dialogs submit the revision
 captured when editing started. Workspace-store quick controls send the revision
 visible when the user acts. Not all native or external mutation paths use a
-shared revision. Full app parity is not yet complete. Provider sends, secrets, terminal runs, integration
-approvals, permanent deletion and other sensitive actions are not exposed
-by this release of the command catalog.
+shared revision. Full app parity is not yet complete. The CLI does not manage
+native browser tabs, terminal or editor sessions, or all device settings.
+Provider sends, secrets, integration approvals, permanent deletion and other
+sensitive actions are not exposed by this version of the command catalog.

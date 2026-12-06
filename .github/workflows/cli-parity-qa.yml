@@ -33,5 +33,7 @@ jobs:
         run: node --test --test-force-exit tests/frondose-cli-pty.test.mjs tests/frondose-cli-tui.test.mjs
       - name: Local host writes, conflict handling and sync
         run: node --test tests/frondose-app-cli.test.mjs tests/frondose-cli-settings.test.mjs tests/frontend-data.test.mjs tests/local-navigation.test.mjs
+      - name: CLI tab navigation and field catalog
+        run: node --test tests/help-sidebar-mobile.test.mjs tests/field-inventory.test.mjs
       - name: Build the in-app CLI tab
         run: npm run build
