@@ -24,8 +24,8 @@ export function FrondoseCliView() {
   const search = useDeferredValue(query).trim().toLowerCase();
   useEffect(() => {
     const stop = new AbortController();
-    apiRequest('/api/cli-catalog', { signal: stop.signal }).then(data => {
-      if (!stop.signal.aborted) { setCatalog(data.commands); setError(null); }
+    apiRequest('/api/cli-catalog', { signal: stop.signal }).then(({ result }) => {
+      if (!stop.signal.aborted) { setCatalog(result.commands); setError(null); }
     }, cause => { if (!stop.signal.aborted) setError(cause); });
     return () => stop.abort();
   }, [reload]);

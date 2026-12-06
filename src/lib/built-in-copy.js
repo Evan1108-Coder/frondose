@@ -21,7 +21,7 @@ const fixedTitles={
   'source-control':'Source control', worktrees:'Worktrees', 'repository-tasks':'Repository tasks',
   automations:'Automations', terminal:'Terminal', browser:'Browser',
 };
-const appPageTitles={workspace:'Workspace',overview:'Today',teams:'Areas',todos:'To Do List',tasks:'Routes',projects:'Projects',documents:'Documents',updates:'Updates',starred:'Starred',views:'Saved views',work:'Runs',library:'Outputs',memory:'Memory'};
+const appPageTitles={workspace:'Workspace',overview:'Today',cli:'Frondose CLI',teams:'Areas',todos:'To Do List',tasks:'Routes',projects:'Projects',documents:'Documents',updates:'Updates',starred:'Starred',views:'Saved views',work:'Runs',library:'Outputs',memory:'Memory'};
 export function workspaceTabDisplayLabel(tab,language){
   if(!tab)return '';
   if(tab.customLabel)return tab.customLabel;

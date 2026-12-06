@@ -4,6 +4,13 @@ import { readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 import { RETIRED_LOCAL_VIEWS, LOCAL_PRIMARY_NAV, isRetiredLocalPage, isLocalNavigationItemAllowed, isLocalCreationAllowed, isLocalShortcutAllowed } from '../src/lib/local-navigation.js';
 import { normalizeOrganization, resolveFavorite, favoriteForPage } from '../src/lib/organization.js';
+import { workspaceTabDisplayLabel } from '../src/lib/built-in-copy.js';
+
+test('CLI app tabs keep their full built-in label and respect custom names', () => {
+  const tab = { contentType: 'app', page: { view: 'cli' }, label: 'cli' };
+  assert.equal(workspaceTabDisplayLabel(tab, 'en'), 'Frondose CLI');
+  assert.equal(workspaceTabDisplayLabel({ ...tab, customLabel: 'My commands' }, 'en'), 'My commands');
+});
 
 test('local retirement covers canonical pages and aliases, not real planning/review/file destinations', () => {
   for (const view of RETIRED_LOCAL_VIEWS) {
