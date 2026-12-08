@@ -8,13 +8,28 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import test from 'node:test';
 import { createDirectoryWorkspaceService } from '../server/directory-workspace.mjs';
-import { createLocalGitService } from '../server/local-git.mjs';
+import { createLocalGitService, localRepositoryCommandEnvironment } from '../server/local-git.mjs';
 import { createLocalApi } from './fixtures/legacy-account-api.mjs';
 import { resolveRunnerExecutable } from '../server/runner-process.mjs';
 import { githubRepositoryFromRemote, localGitApiPath, localGitSetupPrompt, localGithubReadFailure } from '../src/lib/local-git.js';
 
 const exec = promisify(execFile), owner = { id: 'local-owner' };
 const expected = state => ({ expected_version: state.version, expected_binding_version: state.bindingVersion, confirmed: true });
+test('explicit GitHub reads disable auxiliary CLI telemetry and update checks without changing the owner account', () => {
+  const inherited = { GH_CONFIG_DIR: '/fixture/gh', GH_TOKEN: 'fixture-only', GIT_DIR: '/another/repo',
+    Gh_Telemetry: 'log', gh_no_update_notifier: '', GH_PROMPT_DISABLED: '' };
+  const child = localRepositoryCommandEnvironment(inherited);
+  assert.equal(child.GH_CONFIG_DIR, inherited.GH_CONFIG_DIR);
+  assert.equal(child.GH_TOKEN, inherited.GH_TOKEN);
+  assert.equal(child.GH_TELEMETRY, 'false');
+  assert.equal(child.GH_NO_UPDATE_NOTIFIER, '1');
+  assert.equal(child.GH_NO_EXTENSION_UPDATE_NOTIFIER, '1');
+  assert.equal(child.GH_PROMPT_DISABLED, '1');
+  assert.equal(child.GIT_DIR, undefined);
+  assert.equal(child.Gh_Telemetry, undefined);
+  assert.equal(child.gh_no_update_notifier, undefined);
+  assert.equal(inherited.Gh_Telemetry, 'log');
+});
 async function fixture(callback, { repository = true, remote = true, commandHook, sessions = () => [], recordActivity } = {}) {
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'frondose-local-git-')));
   const root = join(directory, 'project with spaces'), storage = join(directory, 'private'), home = join(directory, 'owner');

@@ -17,6 +17,8 @@ import { DOC_AI_ARTICLE_ICONS } from './docs-ai-icons.js';
 export const DOC_ARTICLE_ICONS = Object.freeze({
   'frondose-app-cli': {iconName:'SquareCode',iconNode:SquareCode},
   'public-mac-update-notices':{iconName:'Download',iconNode:Download},
+  'github-private-repository-reads':{iconName:'Download',iconNode:Download},
+  'desktop-workspace-cli':{iconName:'Download',iconNode:Download},
   'work-plan-and-first-run':{iconName:'Rows3',iconNode:Rows3},
   'dated-support-logs':{iconName:'ClipboardType',iconNode:ClipboardType},
   'organized-frond-menu':{iconName:'ListCollapse',iconNode:ListCollapse},

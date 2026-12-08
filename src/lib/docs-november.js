@@ -1,6 +1,25 @@
 // Dated local development milestones; not fabricated public release dates.
 export const DOC_NOVEMBER = [
   {
+    id:'github-private-repository-reads',group:'updates',date:'2026-12-08',
+    title:'GitHub checks leave your checkout untouched',
+    description:'Connect a repository without GitHub CLI background telemetry changing the project folder.',
+    sections:[
+      {id:'fix',title:'Connect without changing your checkout',paragraphs:['Frondose now turns off GitHub CLI telemetry and update notifications for its own repository commands. GitHub CLI could create a device-state file in the project directory on some launches, causing Frondose to detect a checkout change and stop the connection. This fix does not change your GitHub CLI or Terminal preferences.']},
+      {id:'access',title:'Private repositories still require permission',paragraphs:['Linking a local directory does not grant permission to read a private repository. For project issue and pull request reads, sign in to GitHub CLI with an account that already has access. The separate GitHub integration can use a token limited to selected repositories and read-only permissions. Frondose does not change GitHub repository visibility or membership.']},
+      {id:'preview',title:'Install the Mac preview',paragraphs:['Frondose checks the public download feed and opens the matching DMG when a newer version is available. Quit the app after saving your work, then replace it in Applications. See the Setup page on frondose.com for first-open guidance.']},
+    ],related:['public-mac-update-notices'],
+  },
+  {
+    id:'desktop-workspace-cli',group:'updates',date:'2026-12-08',
+    title:'Control your workspace from the Frondose CLI',
+    description:'Use the same workspace in the desktop app and from a terminal.',
+    sections:[
+      {id:'install',title:'Install the CLI from Frondose',paragraphs:['Open the Frondose CLI tab to install the local command, browse supported commands, or copy an example. The tab documents machine-readable output and the interactive dashboard.']},
+      {id:'use',title:'Work with the shared workspace',paragraphs:['Read and update supported records such as Routes, to-dos and Work Plan items from the CLI. Accepted writes use the same local workspace as the desktop app. Review command help for options, dry runs and actions that need confirmation.']},
+    ],related:['public-mac-update-notices'],
+  },
+  {
     id:'public-mac-update-notices',group:'updates',date:'2026-12-01',
     title:'Know when a Mac update is ready',
     description:'Get a notice when a newer Frondose download is available for your Mac.',
