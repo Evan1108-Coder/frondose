@@ -170,7 +170,15 @@ Frondose can discover many installed coding CLIs. Here are some of the tools in 
 
 ## Installation
 
-**Public installers haven’t been published yet.** Check [GitHub Releases](https://github.com/Evan1108-Coder/frondose/releases) for versioned downloads, or start with the source preview below. There’s no Apple Silicon or Intel download link until there is a real installer to serve.
+### macOS early preview
+
+Download Frondose from [frondose.com](https://frondose.com/). In **Apple menu → About This Mac**, choose the **Apple Silicon** DMG if you see an Apple chip (such as M1 or M4), or the **Intel** DMG if you see an Intel processor.
+
+1. Open the DMG and drag **Frondose** into **Applications**.
+2. Open Frondose from **Applications**. These preview builds aren’t signed with an Apple Developer ID or notarized, so macOS may block the first open.
+3. If you downloaded the app directly from frondose.com and choose to proceed, open **System Settings → Privacy & Security**, find the message about Frondose, and click **Open Anyway**. Confirm the prompt. This approves only Frondose; leave Gatekeeper enabled. If your Mac doesn’t offer that option, don’t disable its protections.
+
+See [Apple’s guidance on opening an unnotarized app](https://support.apple.com/en-us/102445). For Windows and Linux, see the source instructions below.
 
 ### Run from source
 

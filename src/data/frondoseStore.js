@@ -38,6 +38,9 @@ export function createFrondoseStore(api) {
   let eventsPromise = null;
   let mutationQueue = Promise.resolve();
   let pollTimer = null;
+  let lastEventPoll = 0;
+  let cliCursor = null;
+  let cliSyncAvailable = true;
   const listeners = new Set();
   const optimistic = new Map();
 
@@ -57,11 +60,39 @@ export function createFrondoseStore(api) {
     clearPoll();
     if (!listeners.size || !canonicalData || globalThis.document?.hidden) return;
     const active = canonicalData.runs?.some((run) => ACTIVE_RUN_STATUSES.has(run.status));
+    const wait = active ? 2_500 : 20_000;
+    const checkCli = cliSyncAvailable && api.cliSync && canonicalData.meta?.product?.edition === 'local';
     pollTimer = globalThis.setTimeout(async () => {
-      await refreshEvents();
+      if (checkCli) await refreshCliChanges();
+      if (Date.now() - lastEventPoll >= wait) await refreshEvents();
       schedulePoll();
-    }, active ? 2_500 : 20_000);
+    }, checkCli ? 2_000 : wait);
     pollTimer.unref?.();
+  }
+
+  async function refreshCliChanges() {
+    if (snapshot.pendingMutations) return;
+    try {
+      const { result } = await api.cliSync();
+      if (!Number.isSafeInteger(result?.revision) || typeof result?.instance !== 'string') return;
+      const changed = cliCursor ? cliCursor.instance !== result.instance || cliCursor.revision !== result.revision : result.revision > 0;
+      if (!changed) { cliCursor = result; return; }
+      if (snapshot.pendingMutations) return;
+      const beforeRefresh = revision;
+      const refreshed = await refreshEvents();
+      if (refreshed !== null && beforeRefresh === revision && !snapshot.pendingMutations) {
+        const fileChanges = (cliCursor?.filesRevision ?? 0) !== (result.filesRevision ?? 0)
+          || (cliCursor && cliCursor.instance !== result.instance);
+        cliCursor = result;
+        globalThis.window?.dispatchEvent(new Event('frondose:external-todos-changed'));
+        globalThis.window?.dispatchEvent(new Event('frondose:external-work-plan-changed'));
+        globalThis.window?.dispatchEvent(new Event('frondose:external-automations-changed'));
+        if (fileChanges) globalThis.window?.dispatchEvent(new Event('frondose:external-workspace-files-changed'));
+      }
+    } catch (error) {
+      // Older local hosts continue using the ordinary refresh cadence.
+      if ([404, 410].includes(error?.status)) cliSyncAvailable = false;
+    }
   }
 
   async function readBootstrap({ quiet = false, authoritative = false } = {}) {
@@ -99,6 +130,7 @@ export function createFrondoseStore(api) {
   async function refreshEvents() {
     if (!canonicalData || snapshot.pendingMutations) return null;
     if (eventsPromise) return eventsPromise;
+    lastEventPoll = Date.now();
     const requestedRevision = revision;
     const requestedReadId = ++readRequestId;
     eventsPromise = (async () => {
@@ -161,6 +193,15 @@ export function createFrondoseStore(api) {
 
   function mutation(name, collection) {
     return (...args) => {
+      // Quick edits don't own a long-lived form. Capture the visible
+      // revision when the user acts; never read a newer revision later from
+      // the queued request. Editors with drafts provide their own snapshot.
+      if (canonicalData?.meta?.product?.edition === 'local' && name.startsWith('update')
+        && ['workspaces','projects','tasks','teams','documents','milestones','memory_notes'].includes(collection)
+        && args[1] && !Object.hasOwn(args[1], 'expected_updated_at')) {
+        const stamp = canonicalData[collection]?.find(item => item.id === args[0])?.updated_at;
+        if (stamp) args[1] = { ...args[1], expected_updated_at: stamp };
+      }
       const id = ++operationId;
       revision += 1;
       const preview = optimisticChange(name, args, collection);

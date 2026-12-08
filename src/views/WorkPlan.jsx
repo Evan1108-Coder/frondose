@@ -29,8 +29,13 @@ export function WorkPlan({ teamId = null }) {
   },[endpoint,version]);
   useEffect(()=>{
     const refresh = event => { if(event.detail?.endpoint===endpoint && event.detail.origin!==origin.current) reload(n=>n+1); };
+    const refreshExternal = () => reload(n=>n+1);
     window.addEventListener('frondose:work-plan-changed',refresh);
-    return ()=>window.removeEventListener('frondose:work-plan-changed',refresh);
+    window.addEventListener('frondose:external-work-plan-changed',refreshExternal);
+    return ()=>{
+      window.removeEventListener('frondose:work-plan-changed',refresh);
+      window.removeEventListener('frondose:external-work-plan-changed',refreshExternal);
+    };
   },[endpoint]);
   const columns = useMemo(()=>{
     if(!plan)return null;
@@ -46,7 +51,7 @@ export function WorkPlan({ teamId = null }) {
     write.current=true;setSaving(true);setError(null);
     try{
       const {result}=await apiRequest(endpoint,{method:'PATCH',body:{revision:plan.revision,...change}});
-      if(mounted.current)setPlan(result);
+      if(mounted.current)setPlan(previous=>!previous||previous.revision<=result.revision?result:previous);
       window.dispatchEvent(new CustomEvent('frondose:work-plan-changed',{detail:{endpoint,origin:origin.current}}));
     }catch(cause){if(mounted.current){setError(cause);if(cause.status===409)reload(n=>n+1);}}
     finally{write.current=false;if(mounted.current)setSaving(false);}

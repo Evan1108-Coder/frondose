@@ -72,19 +72,20 @@ export function LocalSessionHistorySettings({ workspaceId }) {
 export function SessionHistorySearch({ workspaceId, onClose, onResume, onChooseDirectory, onBrowseCodex }) {
   const state = useHistorySettings(workspaceId), { settings } = state;
   const [scope, setScope] = useState('workspace'), [projectId, setProjectId] = useState(''), [provider, setProvider] = useState(''), [query, setQuery] = useState(''), [revision, setRevision] = useState(0), [result, setResult] = useState(null), [searching, setSearching] = useState(false), [searchError, setSearchError] = useState(null), [showAccess, setShowAccess] = useState(false);
-  useEffect(() => { setScope('workspace'); setProjectId(''); setProvider(''); setQuery(''); setRevision(0); setResult(null); setSearching(false); setSearchError(null); setShowAccess(false); }, [workspaceId]);
+  const [archive, setArchive] = useState('any'), [offset, setOffset] = useState(0);
+  useEffect(() => { setScope('workspace'); setProjectId(''); setProvider(''); setQuery(''); setArchive('any'); setOffset(0); setRevision(0); setResult(null); setSearching(false); setSearchError(null); setShowAccess(false); }, [workspaceId]);
   useEffect(() => { if (settings?.projectId && !projectId) setProjectId(settings.projectId); }, [settings?.projectId, projectId]);
   useEffect(() => { if (settings && scope === 'all' && !settings.allowAll) setScope('workspace'); }, [settings?.allowAll, scope]);
   useEffect(() => {
     setResult(null); setSearching(false); setSearchError(null);
     if (!settings?.enabled || state.settingsBusy || scope === 'workspace' && !settings.root || scope === 'all' && !settings.allowAll || scope === 'project' && !projectId) return;
     const ticket = state.requests.begin('search'); setSearching(true);
-    const timer = setTimeout(() => request(workspaceId, 'search', 'GET', undefined, { scope, ...(scope === 'project' ? { project_id: projectId } : {}), ...(provider ? { provider } : {}), q: query }, ticket.controller.signal).then(next => { if (state.isCurrent(ticket)) { setResult(next); setSearchError(null); } }).catch(error => { if (state.isCurrent(ticket)) setSearchError(error); }).finally(() => { if (state.isCurrent(ticket)) setSearching(false); state.requests.finish(ticket); }), 200);
+    const timer = setTimeout(() => request(workspaceId, 'search', 'GET', undefined, { scope, ...(scope === 'project' ? { project_id: projectId } : {}), ...(provider ? { provider } : {}), ...(scope === 'all' ? { archive } : {}), offset, q: query }, ticket.controller.signal).then(next => { if (state.isCurrent(ticket)) { setResult(next); setSearchError(null); } }).catch(error => { if (state.isCurrent(ticket)) setSearchError(error); }).finally(() => { if (state.isCurrent(ticket)) setSearching(false); state.requests.finish(ticket); }), 200);
     return () => { clearTimeout(timer); state.requests.cancelTicket(ticket); };
-  }, [workspaceId, state.requests, state.isCurrent, state.settingsBusy, settings?.enabled, settings?.allowAll, settings?.generation, settings?.root, scope, projectId, provider, query, revision]);
+  }, [workspaceId, state.requests, state.isCurrent, state.settingsBusy, settings?.enabled, settings?.allowAll, settings?.generation, settings?.root, scope, projectId, provider, query, archive, offset, revision]);
   const refresh = async () => {
     const next = await state.refresh({ scope, ...(scope === 'project' ? { project_id: projectId } : {}) });
-    if (next && state.isActive()) setRevision(value => value + 1);
+    if (next && state.isActive()) { setOffset(0); setRevision(value => value + 1); }
   };
   return <Dialog title="Session history search" onClose={onClose} className="session-history-dialog"><div className="session-history-content">
     {onBrowseCodex?<div className="session-history-actions"><Button onClick={onBrowseCodex}>Browse all Codex chats</Button><small>Open Codex’s own local picker across directories without indexing chat text in Frondose.</small></div>:null}
@@ -92,15 +93,22 @@ export function SessionHistorySearch({ workspaceId, onClose, onResume, onChooseD
     {!settings ? <p role="status">Loading local history access…</p> : <>
       {!settings.enabled || showAccess ? <HistoryConsent state={state} /> : null}
       {settings.enabled ? <>
-        <div className="session-history-toolbar"><input type="search" autoFocus value={query} maxLength={180} onChange={event => setQuery(event.target.value)} placeholder="Search titles and messages…" aria-label="Search session titles and content" data-field-defaults-exclude="true" /><Select label="Scope" value={scope} onChange={setScope}><option value="workspace">This workspace</option><option value="project">Project directory</option><option value="all" disabled={!settings.allowAll}>All local sessions{settings.allowAll ? '' : ' — separate opt-in'}</option></Select><Select label="Provider" value={provider} onChange={setProvider}><option value="">All supported CLIs</option><option value="codex">Codex</option><option value="claude">Claude Code</option></Select></div>
-        {scope === 'project' ? <Select label="Project" value={projectId} onChange={setProjectId}><option value="">Choose a local project</option>{settings.projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</Select> : null}
+        <div className="session-history-toolbar"><input type="search" autoFocus value={query} maxLength={180} onChange={event => { setQuery(event.target.value); setOffset(0); }} placeholder="Search titles and messages…" aria-label="Search session titles and content" data-field-defaults-exclude="true" /><Select label="Scope" value={scope} onChange={value => { setScope(value); setArchive('any'); setOffset(0); }}><option value="workspace">This workspace</option><option value="project">Project directory</option><option value="all" disabled={!settings.allowAll}>All local sessions{settings.allowAll ? '' : ' — separate opt-in'}</option></Select><Select label="Provider" value={provider} onChange={value => { setProvider(value); setOffset(0); }}><option value="">All supported CLIs</option><option value="codex">Codex</option><option value="claude">Claude Code</option></Select></div>
+        {scope === 'project' ? <Select label="Project" value={projectId} onChange={value => { setProjectId(value); setOffset(0); }}><option value="">Choose a local project</option>{settings.projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</Select> : null}
+        {scope === 'all' && settings.allowAll ? <Select label="Session status" value={archive} onChange={value => { setArchive(value); setOffset(0); }}><option value="any">Active and archived</option><option value="active">Active only</option><option value="archived">Archived only</option></Select> : null}
         <div className="session-history-actions"><Button busy={state.scanBusy} disabled={state.settingsBusy || scope === 'workspace' && !settings.root || scope === 'project' && !projectId || scope === 'all' && !settings.allowAll} onClick={refresh}>Refresh index</Button><Button onClick={() => setShowAccess(value => !value)}>{showAccess ? 'Hide history access' : 'History access'}</Button>{onChooseDirectory && !settings.root ? <Button onClick={onChooseDirectory}>Choose workspace directory</Button> : null}</div>
         <p className="session-history-note">Codex and Claude Code JSONL only. All local sessions includes archived Codex chats for search; restore them in Codex to resume. Tools, reasoning and website chats are not indexed. Direct resume uses the original linked directory.</p>
         {result?.needsRefresh ? <p role="status">Refresh the index for this scope. Changed or removed source files are hidden until refreshed.</p> : null}
         {result?.limited ? <p role="status">The bounded scan reached its limit. Results and message counts cover only supported files that fit the scan limits.</p> : null}
         {searching || state.busy ? <p role="status">{state.busy ? 'Reading the selected local history scope…' : 'Searching…'}</p> : null}
         <div className="session-history-results" aria-label="Native session search results">{result?.items.map(item => <article className="session-history-result" key={item.id}><div><h3>{item.title}</h3><p className="session-history-meta"><span>{names[item.providerId]}</span><span>{item.messageCount} messages</span><time dateTime={item.updatedAt}>{when(item.updatedAt)}</time></p><p className="session-history-directory" title={item.directory}>{item.directory}</p>{item.snippet ? <p className="session-history-snippet">{item.snippet}</p> : null}{!item.canResume ? <p className="session-history-note">{item.resumeReason}</p> : null}</div><Button disabled={!item.canResume || state.busy || !onResume} onClick={() => onResume(item)}>Resume</Button></article>)}{result && !result.items.length && !searching && !result.needsRefresh ? <p>No supported sessions matched this search.</p> : null}</div>
-        {result?.total > 40 ? <p className="session-history-note">Showing the 40 newest matches. Refine the search to find an older session.</p> : null}
+        {result?.items.length && Number.isInteger(result.offset) ? <div className="session-history-actions" aria-label="History result pages">
+          <span className="session-history-note" role="status">{result.offset + 1}–{result.offset + result.items.length} of {result.total}</span>
+          {result.previousOffset === null && result.nextOffset === null ? null : <>
+            <Button disabled={state.busy || result.previousOffset === null} onClick={() => setOffset(result.previousOffset)}>Previous results</Button>
+            <Button disabled={state.busy || result.nextOffset === null} onClick={() => setOffset(result.nextOffset)}>Next results</Button>
+          </>}
+        </div> : null}
       </> : null}
     </>}
   </div></Dialog>;

@@ -21,6 +21,21 @@ const initialData = () => ({
 });
 const response = (result, bootstrap) => ({ result, bootstrap, source: "server" });
 
+test("local quick edits send their visible revision and long-lived editors keep the draft revision", async () => {
+  const data=initialData(), version='2026-12-06T01:00:00.000Z';
+  data.meta.product={edition:'local'};
+  data.tasks[0].updated_at=version;
+  const inputs=[];
+  const store=createFrondoseStore({
+    bootstrap:async()=>response(data),
+    updateTask:async(id,patch)=>{inputs.push([id,patch]);return response({...data.tasks[0],...patch});},
+  });
+  await store.actions.refresh();
+  await store.actions.updateTask('task_one',{status:'in_progress'});
+  await store.actions.updateTask('task_one',{title:'Open draft',expected_updated_at:'older-editor-revision'});
+  assert.deepEqual(inputs.map(([,patch])=>patch.expected_updated_at),[version,'older-editor-revision']);
+});
+
 test("API failures surface the server's nested validation message", async (t) => {
   t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({
     error: { code: "validation_error", message: "Choose a project from this workspace.", details: ["project_id"] },
