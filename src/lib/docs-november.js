@@ -17,6 +17,7 @@ export const DOC_NOVEMBER = [
     sections:[
       {id:'install',title:'Install the CLI from Frondose',paragraphs:['Open the Frondose CLI tab to install the local command, browse supported commands, or copy an example. The tab documents machine-readable output and the interactive dashboard.']},
       {id:'use',title:'Work with the shared workspace',paragraphs:['Read and update supported records such as Routes, to-dos and Work Plan items from the CLI. Accepted writes use the same local workspace as the desktop app. Review command help for options, dry runs and actions that need confirmation.']},
+      {id:'automation',title:'Use the CLI in a script or with an agent',paragraphs:['Choose the intended workspace before issuing commands. Ask for JSON output when another program needs to parse the response. Read the current record before making an edit and use the command’s revision and confirmation options where provided. If the app reports a conflicting edit, refresh the record before trying again rather than overwriting newer work.']},
     ],related:['public-mac-update-notices'],
   },
   {

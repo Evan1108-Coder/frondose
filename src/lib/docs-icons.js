@@ -1,5 +1,5 @@
 import {
-  Import, ShieldKeyhole, ShieldPlus, ClipboardClock, ClipboardType, Languages, FolderCheck, Trash2, SpellCheck2,
+  Import, ShieldKeyhole, ShieldPlus, ClipboardClock, ClipboardType, Languages, FolderCheck, Trash2, SpellCheck2, GitPullRequestArrow, Command,
   FileClock, CircleFadingArrowUp, PanelsRightBottom, ArrowDownToLine, CircleArrowDown, ListEnd, BadgePlus, Download,
   GalleryVerticalEnd, BrainCircuit, MousePointerClick, AudioLines, TabletSmartphone, Container, GitCompare, FileScan,
   TextCursor, FolderInput, BringToFront, ListTree, GlobeLock, PanelTopClose, Pilcrow, SquareChevronRight, Paperclip,
@@ -17,8 +17,8 @@ import { DOC_AI_ARTICLE_ICONS } from './docs-ai-icons.js';
 export const DOC_ARTICLE_ICONS = Object.freeze({
   'frondose-app-cli': {iconName:'SquareCode',iconNode:SquareCode},
   'public-mac-update-notices':{iconName:'Download',iconNode:Download},
-  'github-private-repository-reads':{iconName:'Download',iconNode:Download},
-  'desktop-workspace-cli':{iconName:'Download',iconNode:Download},
+  'github-private-repository-reads':{iconName:'GitPullRequestArrow',iconNode:GitPullRequestArrow},
+  'desktop-workspace-cli':{iconName:'Command',iconNode:Command},
   'work-plan-and-first-run':{iconName:'Rows3',iconNode:Rows3},
   'dated-support-logs':{iconName:'ClipboardType',iconNode:ClipboardType},
   'organized-frond-menu':{iconName:'ListCollapse',iconNode:ListCollapse},
