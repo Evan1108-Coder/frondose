@@ -4,8 +4,8 @@ const { constants } = require('node:fs');
 const { join } = require('node:path');
 const { randomUUID } = require('node:crypto');
 
-function createUpdateStorage(userData) {
-  const directory = join(userData, 'app-updates'), file = join(directory, 'choices.json');
+function createUpdateStorage(userData, { publicNotice = false } = {}) {
+  const directory = join(userData, 'app-updates'), file = join(directory, publicNotice ? 'public-notice.json' : 'choices.json');
   async function checkDirectory() {
     await fs.mkdir(directory, { mode: 0o700, recursive: true });
     const info = await fs.lstat(directory);

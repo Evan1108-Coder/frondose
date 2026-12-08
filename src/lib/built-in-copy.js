@@ -11,6 +11,7 @@ export function localizeBuiltInDoc(record,language){
     ...(record.sections?{sections:record.sections.map(section=>({...section,
       title:t(section.title),note:t(section.note),paragraphs:section.paragraphs?.map(t),
       steps:section.steps?.map(t),bullets:section.bullets?.map(t),
+      ...(section.download ? { download: { ...section.download, label: t(section.download.label) } } : {}),
     }))}:{}),
   };
 }
@@ -20,7 +21,7 @@ const fixedTitles={
   'source-control':'Source control', worktrees:'Worktrees', 'repository-tasks':'Repository tasks',
   automations:'Automations', terminal:'Terminal', browser:'Browser',
 };
-const appPageTitles={workspace:'Workspace',overview:'Today',teams:'Areas',todos:'To Do List',tasks:'Routes',projects:'Projects',documents:'Documents',updates:'Updates',starred:'Starred',views:'Saved views',work:'Runs',library:'Outputs',memory:'Memory'};
+const appPageTitles={workspace:'Workspace',overview:'Today',cli:'Frondose CLI',teams:'Areas',todos:'To Do List',tasks:'Routes',projects:'Projects',documents:'Documents',updates:'Updates',starred:'Starred',views:'Saved views',work:'Runs',library:'Outputs',memory:'Memory'};
 export function workspaceTabDisplayLabel(tab,language){
   if(!tab)return '';
   if(tab.customLabel)return tab.customLabel;

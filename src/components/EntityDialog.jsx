@@ -75,6 +75,8 @@ export function EntityDialog({ kind, item, defaults = {}, onClose }) {
     kind: base.kind ?? "general",
   });
   const initial = useRef(form);
+  // The revision belongs to the draft, not to a newly refreshed row prop.
+  const draftRevision = useRef(item?.updated_at);
   const [discarding, setDiscarding] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(true);
   const [createMore, setCreateMore] = useState(false);
@@ -172,6 +174,7 @@ export function EntityDialog({ kind, item, defaults = {}, onClose }) {
           content: form.content,
           project_id: form.project_id || null,
         };
+      if (item && ['workspace', 'project', 'task', 'memory'].includes(kind) && draftRevision.current) input.expected_updated_at = draftRevision.current;
       const result = item
         ? await frondoseActions[`update${actions[kind]}`](item.id, input)
         : await frondoseActions[`create${actions[kind]}`](input);

@@ -8,20 +8,23 @@ provider, file or external-action access.
 
 ## Brand assets
 
-- `public/brand/frondose-symbol.svg`: authored geometric F, the vector master.
-- `public/brand/frondose-symbol.png`: transparent 512 × 512 raster of that F.
+- `public/brand/frondose-frond.png` and `frondose-frond-icon.png` are the approved original flower artwork. Do not regenerate or overwrite either.
+- `public/brand/frondose-symbol.svg` and `frondose-symbol.png`: symbol-only exports of the flower. The SVG includes its own transparent raster so it works without external files.
 - `public/brand/frondose-symbol.webp`: small, lossless UI asset.
-- `public/brand/frondose-app-icon.png`: 512 × 512 transparent app/consent icon.
+- `public/brand/frondose-app-icon.png`: transparent alias of the approved 128 × 128 flower icon. The packaged macOS icon family is unchanged.
 - `public/brand/frondose-wordmark-dark.svg` and `frondose-wordmark-light.svg`:
-  transparent wordmarks for dark and light backgrounds.
+  transparent lockups with the flower on the left and outlined lettering on
+  the right. Neither SVG needs a font installed. The PNG variants are 1404 × 336.
+- `design/brand/frondose-lettering.svg` holds the reviewed type outlines.
 - The React wordmark uses the bundled UI typeface and theme foreground instead
   of the previous opaque dark raster. The assistant retains its six orb colors
   and interaction behavior, with the Frondose monogram overlaid.
 
 Run `node scripts/generate-brand-assets.mjs` with `sharp` installed or available
 through `NODE_PATH` (the bundled workspace runtime provides it) to regenerate
-PNG/WebP icons, both wordmarks and old Talvori/Rumbo asset aliases. The archived
-Rumbo design exploration is historical provenance, not active artwork.
+PNG/WebP icons, both wordmarks and old Talvori/Rumbo asset aliases. All current
+exports use the flower; old filenames exist for link compatibility. Historical
+design explorations are not active artwork.
 
 ## Provider-hosted authorization: operator checklist
 

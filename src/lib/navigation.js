@@ -1,5 +1,5 @@
 const VIEWS = new Set([
-  "todos", "work-plan", "workspace", "overview", "rumbo-agent", "starred", "inbox", "projects", "tasks", "chats", "work", "memory",
+  "todos", "work-plan", "cli", "workspace", "overview", "rumbo-agent", "starred", "inbox", "projects", "tasks", "chats", "work", "memory",
   "agents", "connections", "settings", "teams", "focus", "workbench", "library", "operations", "documents", "comments", "views", "docs", "reader", "updates", "skills", "workflows",
 ]);
 const SCOPED_VIEWS = new Set(["tasks", "chats", "memory", "workbench", "library", "operations", "documents", "updates"]);

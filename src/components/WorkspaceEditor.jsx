@@ -48,10 +48,10 @@ export function WorkspaceEditor({ kind, item = null, defaults = {}, onClose, onS
     await execute(async () => {
       if (!form.title.trim()) throw new Error("Please enter a name or title.");
       let input = { workspace_id: workspace?.id };
-      if (kind === "team") input = { ...input, name: form.title.trim(), description: form.description, ...teamAppearance(form) };
+      if (kind === "team") input = { ...input, name: form.title.trim(), description: form.description, ...teamAppearance(form), ...(item && revision.current ? { expected_updated_at:revision.current } : {}) };
       if (kind === "teamMember") input = { ...input, team_id: item?.team_id ?? defaults.team_id, name: form.title.trim(), email: form.email.trim() || null, role: form.role.trim() };
       if (kind === "document") input = { ...input, team_id: item?.team_id ?? defaults.team_id ?? null, project_id: item?.project_id ?? defaults.project_id ?? null, title: form.title.trim(), content: form.content, ...(item?{expected_updated_at:revision.current}:{}) };
-      if (kind === "milestone") input = { ...input, project_id: item?.project_id ?? defaults.project_id, title: form.title.trim(), description: form.description, status: form.status, target_date: form.target_date || null };
+      if (kind === "milestone") input = { ...input, project_id: item?.project_id ?? defaults.project_id, title: form.title.trim(), description: form.description, status: form.status, target_date: form.target_date || null, ...(item && revision.current ? { expected_updated_at:revision.current } : {}) };
       const result = item ? await frondoseActions[`update${entity.action}`](item.id, input) : await frondoseActions[`create${entity.action}`](input);
       releaseSavedEditor();
       notify(`${entity.label[0].toUpperCase()}${entity.label.slice(1)} ${item ? "saved" : "created"}`);

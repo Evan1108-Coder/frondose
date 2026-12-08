@@ -97,7 +97,33 @@ test('archived Codex chats are discoverable only in the approved all-local scope
  assert.equal(items.length,1);
  assert.equal(items[0].archived,true);
  assert.equal(items[0].canResume,false);
+ assert.equal((await service.search('ws',owner,{scope:'all',archive:'archived'})).total,1);
+ assert.equal((await service.search('ws',owner,{scope:'all',archive:'active',q:'Archived fixture chat'})).total,0);
+ await assert.rejects(service.search('ws',owner,{scope:'workspace',archive:'archived'}), /All local sessions/);
+ await assert.rejects(service.search('ws',owner,{scope:'all',archive:'anything-else'}), /All local sessions/);
  await assert.rejects(service.resolveResume({workspaceId:'ws',projectId:'p',providerId:'codex',historyResultId:items[0].id,actor:owner}),{code:'history_session_archived'});
+}));
+
+test('history paging exposes older matches and clamps pages when the available scope shrinks', async () => fixture(async ({ service, enable, root, claudeFolder }) => {
+  await Promise.all(Array.from({ length: 42 }, (_, index) => {
+    const id = `e3f1e21a-01a8-408e-a4b4-${String(index).padStart(12, '0')}`;
+    return writeFile(join(claudeFolder, `${id}.jsonl`), claude(id, root));
+  }));
+  await enable();
+  await service.refresh('ws', owner);
+  const firstPage = await service.search('ws', owner, { provider: 'claude' });
+  assert.equal(firstPage.total, 43);
+  assert.equal(firstPage.items.length, 40);
+  assert.equal(firstPage.previousOffset, null);
+  assert.equal(firstPage.nextOffset, 40);
+  const nextPage = await service.search('ws', owner, { provider: 'claude', offset: firstPage.nextOffset });
+  assert.equal(nextPage.previousOffset, 0);
+  assert.equal(nextPage.nextOffset, null);
+  assert.equal(nextPage.items.length, 3);
+  assert.ok(nextPage.items.every(item => !firstPage.items.some(first => first.id === item.id)));
+  const narrowed = await service.search('ws', owner, { provider: 'codex', offset: 40 });
+  assert.equal(narrowed.offset, 0);
+  assert.equal(narrowed.items.length, 1);
 }));
 
 test('project scope is server-owned and unsupported providers or malformed search requests fail closed', async () => fixture(async ({ service, enable }) => {

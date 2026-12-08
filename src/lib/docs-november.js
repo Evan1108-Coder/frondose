@@ -1,6 +1,15 @@
 // Dated local development milestones; not fabricated public release dates.
 export const DOC_NOVEMBER = [
   {
+    id:'public-mac-update-notices',group:'updates',date:'2026-12-01',
+    title:'Know when a Mac update is ready',
+    description:'Get a notice when a newer Frondose download is available for your Mac.',
+    sections:[
+      {id:'check',title:'Check for a newer version',paragraphs:['Frondose checks after opening, every six hours while it stays open, and after waking when the last check is stale. Check manually from App updates in Settings or Check for Updates in the Mac menu. No account is required. The check requests one public file from frondose.com and sends no workspace data.']},
+      {id:'download',title:'Install the new build when you’re ready',paragraphs:['Download update opens the matching Intel or Apple Silicon installer in your browser. It does not close Frondose or install anything. Quit Frondose after saving your work, open the DMG, and replace Frondose in Applications. Your workspace files and preferences are stored outside the app. Not now hides that version’s notice; you can still download it from Settings.']},
+    ],related:['local-mac-build-updates','right-corner-update-notices'],
+  },
+  {
     id:'work-plan-and-first-run',group:'updates',date:'2026-11-23',
     title:'Work Plan and a smoother first run',
     description:'Decide what to tackle first, and see what changed when setting up Frondose.',

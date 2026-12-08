@@ -1,6 +1,6 @@
 {
   "name": "frondose",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "private": true,
   "homepage": "https://github.com/Evan1108-Coder/frondose",
   "type": "module",
@@ -12,6 +12,7 @@
     "dev": "vite",
     "start": "node scripts/start-local.mjs",
     "local": "node scripts/start-local.mjs",
+    "cli": "node scripts/frondose.mjs",
     "desktop": "node desktop/launch.mjs",
     "desktop:pack": "node scripts/desktop-package.mjs --dir",
     "desktop:dist": "node scripts/desktop-package.mjs",

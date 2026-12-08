@@ -19,6 +19,11 @@ export function LocalAutomations({workspaceId,binding,expectedRootVersion,provid
  const language=useInterfaceLanguage(),t=copy=>interfaceText(copy,language);
  const app=useApp(),[state,setState]=useState(null),[error,setError]=useState(null),[revision,setRevision]=useState(0),[filter,setFilter]=useState(''),[status,setStatus]=useState('all'),[runs,setRuns]=useState(false),[form,setForm]=useState(null),[confirm,setConfirm]=useState(null),[busy,setBusy]=useState(false),owner=useRef(null),lock=useRef(false);
  useUnsavedUpdate(false,busy);
+ useEffect(()=>{
+   const refresh=()=>setRevision(value=>value+1);
+   window.addEventListener('frondose:external-automations-changed',refresh);
+   return()=>window.removeEventListener('frondose:external-automations-changed',refresh);
+ },[]);
  useEffect(()=>{const c=new AbortController();let timer,unsupported=false;async function read(){try{if(!document.hidden&&owner.current?.getClientRects().length){const {result}=await apiRequest(path(workspaceId),{signal:c.signal});if(!c.signal.aborted){setState(result);setError(null);}}}catch(cause){unsupported=cause.code==='local_host_upgrade_required';if(!c.signal.aborted)setError(cause);}finally{if(!c.signal.aborted&&!unsupported)timer=setTimeout(read,10000);}}void read();return()=>{c.abort();clearTimeout(timer);};},[workspaceId,revision]);
  async function action(kind,row){if(lock.current)return;lock.current=true;setBusy(true);setError(null);try{await apiRequest(path(workspaceId,kind),{method:'POST',body:{id:row.id,version:row.version,confirm_paid:kind==='run',...(kind==='delete'?{confirm_delete:true}:{}),request_id:confirm?.requestId||crypto.randomUUID()}});setState(previous=>previous?{...previous,automations:kind==='delete'?previous.automations.filter(item=>item.id!==row.id):previous.automations}:previous);setConfirm(null);setRevision(v=>v+1);}catch(cause){setError(cause);}finally{lock.current=false;setBusy(false);}}
  const ready=binding&&binding.version===expectedRootVersion,rows=(state?.automations||[]).filter(row=>(status==='all'||row.state===status)&&row.title.toLowerCase().includes(filter.toLowerCase()));
