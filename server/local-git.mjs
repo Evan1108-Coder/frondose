@@ -18,13 +18,18 @@ const conflict = message => problem(message, 'local_git_conflict', 409);
 const inside = (root, target) => { const part = relative(root, target); return part === '' || part !== '..' && !part.startsWith(`..${sep}`) && !isAbsolute(part); };
 const safeText = (value, max = 200) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, max) : '';
 
-function cleanEnvironment(env) {
+export function localRepositoryCommandEnvironment(env) {
   const next = { ...env };
   // A selected directory, inherited GIT_DIR or injected config cannot redirect
   // these operations into another repository. The owner's normal Git/gh login
   // remains owned by their installed tools; no token is copied into Frondose.
-  for (const key of Object.keys(next)) if (/^GIT_/i.test(key)) delete next[key];
-  return { ...next, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GH_PROMPT_DISABLED: '1', NO_COLOR: '1', CLICOLOR: '0' };
+  // Keep explicit repository reads from also generating CLI usage telemetry or
+  // update checks. With no configured home, gh can put device state in the
+  // checkout itself, changing the snapshot being reviewed for connection.
+  const fixed = { GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GH_PROMPT_DISABLED: '1',
+    GH_TELEMETRY: 'false', GH_NO_UPDATE_NOTIFIER: '1', GH_NO_EXTENSION_UPDATE_NOTIFIER: '1', NO_COLOR: '1', CLICOLOR: '0' };
+  for (const key of Object.keys(next)) if (/^GIT_/i.test(key) || Object.hasOwn(fixed, key.toUpperCase())) delete next[key];
+  return { ...next, ...fixed };
 }
 
 function validRecord(value) {
@@ -89,7 +94,7 @@ export function createLocalGitService({ db, dataDir, roots, env = process.env, p
         throw Object.assign(new Error(`${tool === 'git' ? 'Git' : 'GitHub'} command did not complete.`), { exitCode: error.code, tool, commandFailed: true, stdout: error.stdout || '', stderr: error.stderr || '' });
       }
     }
-    environment ||= terminalDiscoveryEnvironment({ platform, env }).then(cleanEnvironment);
+    environment ||= terminalDiscoveryEnvironment({ platform, env }).then(localRepositoryCommandEnvironment);
     const childEnv = await environment;
     if (!binaries.has(tool)) binaries.set(tool, resolveRunnerExecutable(platform === 'win32' ? `${tool}.exe` : tool, { platform, env: childEnv }));
     const binary = await binaries.get(tool);
