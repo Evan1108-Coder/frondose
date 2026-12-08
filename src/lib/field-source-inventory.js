@@ -1202,6 +1202,14 @@ export const SOURCE_FIELD_DEFINITIONS = [
     "reason": null
   },
   {
+    "key": "source.views-rumbo-cli.rumbo-cli-view.search-commands.f824508fd663",
+    "page": "Frondose CLI",
+    "label": "Search commands",
+    "type": "search",
+    "eligible": true,
+    "reason": null
+  },
+  {
     "key": "source.views-settings-code-appearance-s.code-appearance-settings.find-a-font.6f53f5c35304",
     "page": "Code appearance / Code & reviews",
     "label": "Find code fonts",

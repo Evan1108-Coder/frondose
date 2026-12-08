@@ -79,8 +79,8 @@ export function useExternalFileSync({ workspaceId, rootVersion, draft, state, up
     const visible = () => !document.hidden && Boolean(owner.current?.getClientRects().length);
     const poll = async () => { if (visible()) await check(); if (!controller.signal.aborted) timer = setTimeout(poll, 3000); };
     const focused = () => { if (visible()) void check(); };
-    void poll(); window.addEventListener('focus', focused); document.addEventListener('visibilitychange', focused);
-    return () => { controller.abort(); clearTimeout(timer); window.removeEventListener('focus', focused); document.removeEventListener('visibilitychange', focused); };
+    void poll(); window.addEventListener('focus', focused); window.addEventListener('frondose:external-workspace-files-changed', focused); document.addEventListener('visibilitychange', focused);
+    return () => { controller.abort(); clearTimeout(timer); window.removeEventListener('focus', focused); window.removeEventListener('frondose:external-workspace-files-changed', focused); document.removeEventListener('visibilitychange', focused); };
   }, [scope, draft.loaded, check, owner]);
   useEffect(() => {
     if (!settings.recovery || !directoryDraftDirty(draft)) return;

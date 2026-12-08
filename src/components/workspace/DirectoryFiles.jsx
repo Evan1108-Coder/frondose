@@ -136,7 +136,7 @@ export function DirectoryBindingDialog({ workspaceId, current, onClose, onBound 
 export function DirectoryExplorer({ workspaceId, binding, onOpenFile, onBind, editors, currentFile, onOpenEditor, onJumpToLine }) {
   const [trees, setTrees] = useState({}), [expanded, setExpanded] = useState(() => new Set());
   const [query, setQuery] = useState(''), [mode, setMode] = useState('names'), [matches, setMatches] = useState(null);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(null), [revision, setRevision] = useState(0);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(null), [revision, setRevision] = useState(0), [fileRevision, setFileRevision] = useState(0);
   const requests = useRef(new Map()), generation = useRef(0), alive = useRef(true), switcher = useRef(null);
   const currentScope = `${workspaceId}:${binding?.version || ''}`;
   const scope = useRef(currentScope); scope.current = currentScope;
@@ -157,6 +157,16 @@ export function DirectoryExplorer({ workspaceId, binding, onOpenFile, onBind, ed
     return () => { alive.current = false; for (const controller of requests.current.values()) controller.abort(); requests.current.clear(); };
   }, [workspaceId, binding?.version, revision, loadDirectory]);
   useEffect(() => {
+    if (!binding?.version) return;
+    const refresh = () => {
+      if (document.hidden) return;
+      for (const path of ['', ...expanded]) void loadDirectory(path);
+      setFileRevision(value=>value+1);
+    };
+    window.addEventListener('frondose:external-workspace-files-changed', refresh);
+    return () => window.removeEventListener('frondose:external-workspace-files-changed', refresh);
+  }, [binding?.version, expanded, loadDirectory]);
+  useEffect(() => {
     if (!binding || !query.trim()) { setMatches(null); setBusy(false); return; }
     const controller = new AbortController(); const expectedScope = currentScope;
     setBusy(true); setMatches(null); setError(null);
@@ -164,7 +174,7 @@ export function DirectoryExplorer({ workspaceId, binding, onOpenFile, onBind, ed
       apiRequest(directoryApiPath(workspaceId, 'search', { q: query.trim(), mode }), { signal: controller.signal }).then(({ result }) => { if (alive.current && !controller.signal.aborted && scope.current === expectedScope) setMatches(result); }).catch(cause => { if (alive.current && !controller.signal.aborted) setError(cause); }).finally(() => { if (alive.current && !controller.signal.aborted) setBusy(false); });
     }, 180);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [workspaceId, currentScope, Boolean(binding), query, mode, revision]);
+  }, [workspaceId, currentScope, Boolean(binding), query, mode, revision, fileRevision]);
   const toggleDirectory = path => {
     setExpanded(previous => { const next = new Set(previous); if (next.has(path)) next.delete(path); else next.add(path); return next; });
     if (!trees[path]) void loadDirectory(path);

@@ -140,6 +140,7 @@ export const frondoseApi = {
   templateInstance: (entityType, entityId, workspaceId, options) => get(`${API_ROOT}/template-instances/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}?workspace_id=${encodeURIComponent(workspaceId)}`, options),
   history: (id, workspaceId) => get(`${pathFor('history', id)}?workspace_id=${encodeURIComponent(workspaceId)}`),
   bootstrap: (options) => get(`${API_ROOT}/bootstrap`, options),
+  cliSync: () => get(`${API_ROOT}/cli-sync`, { timeoutMs: 2500 }),
   events: (since, options) => {
     const query = since ? `?since=${encodeURIComponent(since)}` : "";
     return get(`${API_ROOT}/events${query}`, options);

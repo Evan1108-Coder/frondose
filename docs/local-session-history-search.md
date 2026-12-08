@@ -21,10 +21,12 @@ locally to identify the recorded directory before indexing any matching visible
 user/assistant text. An unavailable or changed directory does not fall back to
 home or another project.
 
-Search matches title and visible message text, with provider filtering and the
-40 newest matches. Each result shows provider, searchable text-message count,
-time, original directory and a bounded snippet. Refine the query for older
-matches. Counts exclude tool-only, system, meta and reasoning records; they are
+Search matches title and visible message text with provider filtering. Results
+are ordered newest first, 40 at a time; use **Next results** or **Previous
+results** to browse more of the current index. The separately authorized All
+local sessions scope can show active sessions, archived sessions, or both.
+Each result shows provider, searchable text-message count, time, original
+directory and a bounded snippet. Counts exclude tool-only, system, meta and reasoning records; they are
 not token usage or task-completion evidence.
 
 The enabled/all-directory choices are installation-private, in an owner-only
@@ -42,8 +44,9 @@ rewrite provider history. JavaScript memory release is not secure memory erasure
   `CODEX_HOME/sessions` or default owner `.codex/sessions`; bounded year/month/day
   traversal. The parser understands session metadata, normal response messages,
   legacy message events and supported paginated completed-message events.
-  Subagent/internal histories and reasoning records are excluded. Archived Codex
-  sessions and external/custom database formats are not indexed.
+  Subagent/internal histories and reasoning records are excluded. Archived
+  Codex JSONL can be read in the All local sessions scope only and must be
+  restored in Codex before resume. External/custom databases are not indexed.
 - Claude Code: regular `<UUID>.jsonl` files directly inside project directories
   under configured absolute `CLAUDE_CONFIG_DIR/projects` or default owner
   `.claude/projects`. First recorded cwd is retained instead of later cwd drift;

@@ -37,6 +37,8 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 ## Frondose product decisions
 
+- December 4 Frondose CLI: target full functional parity for supported app actions, with Setupr-style command and option depth. Keep one canonical local backend; use explicit workspace IDs, parseable JSON and non-interactive commands for agents, preview flags and version-checked mutations, and prompt desktop refresh after accepted writes. The optional terminal dashboard is for interactive use, with bounded rows and columns and tests for live resizing, Unicode, paste, and cursor/draft retention. Keep authorization and provider execution separate from display or planning commands. Build CLI functionality before a showcase or release.
+
 - November 23 first run and planning: start in dark mode, use the single initial name for both display names, and put the optional, local-only questionnaire before CLI setup. Retire the checklist navigation entry on completion while keeping a direct completion link. Work Plan references active To Dos and optionally open Routes, with separate workspace and Area ordering; moving a card never changes source work, starts an agent, or dispatches a schedule.
 - Keep the oversized first-run splash on the welcome screen only. The questionnaire may suggest organizations and accept a custom answer, but must allow a blank answer and keep all responses local.
 

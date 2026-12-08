@@ -176,7 +176,10 @@ function registerIpc() {
     trusted(event);
     if (!nativeUpdater) throw Error('The updater is still opening.');
     const result = await nativeUpdater.command(payload);
-    if (payload?.operation === 'downloads' && result.url) { await shell.openExternal(result.url); return { opened: true }; }
+    if (['downloads', 'public-download'].includes(payload?.operation) && result.url) {
+      try { await shell.openExternal(result.url); } catch { throw Error('Frondose could not open the installer in your browser.'); }
+      return { opened: true };
+    }
     return result;
   });
   ipcMain.handle('frondose-desktop:update-safety', (event, payload) => { trusted(event); return nativeUpdater?.safety(payload); });
@@ -327,7 +330,7 @@ if (primary) app.whenReady().then(async () => {
     const body = await response.json();
     if (body.result?.workspaceId !== workspaceId) throw Error('Workspace identity could not be verified.');
   } });
-  nativeUpdater = await createNativeUpdater({ app, origin, window: () => mainWindow, browserHost: () => browserHost, ownsServer: () => ownedServer?.listening === true, terminalTargets: () => ownedApi?.updaterTerminalTargets() || [], powerMonitor, onPhase(phase) {
+  nativeUpdater = await createNativeUpdater({ app, origin, window: () => mainWindow, browserHost: () => browserHost, ownsServer: () => ownedServer?.listening === true, terminalTargets: () => ownedApi?.updaterTerminalTargets() || [], powerMonitor, publicNotices: !smoke, onPhase(phase) {
     const statuses = { available: 'available', installing: 'installing', blocked: 'blocked', error: 'failed' };
     if (Object.hasOwn(statuses, phase)) ownedApi?.recordSupport({ action: 'app.update', status: statuses[phase] });
   } });

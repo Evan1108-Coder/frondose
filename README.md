@@ -1,267 +1,217 @@
-# Frondose
+<h1 align="center">
+  <a href="https://frondose.com/"><img src="public/brand/frondose-frond-icon.png" alt="" width="64" valign="middle" /></a>
+  Frondose
+</h1>
 
-Settings opens as a separate screen with its own navigation, never as a workspace
-tab. Back to workspace restores the prior view/session. Unsaved changes are
-guarded before leaving the current view.
+<p align="center">
+  <a href="https://github.com/Evan1108-Coder/frondose/stargazers"><img src="https://img.shields.io/github/stars/Evan1108-Coder/frondose?style=flat&amp;label=Stars&amp;color=2f81f7" alt="GitHub stars" /></a>
+  <a href="#product"><img src="https://img.shields.io/badge/workspace-local--first-2ea043?style=flat" alt="Local-first workspace" /></a>
+  <a href="#agents"><img src="https://img.shields.io/badge/agents-bring%20your%20own-8957e5?style=flat" alt="Bring your own coding agents" /></a>
+  <a href="#installation"><img src="https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-0969da?style=flat" alt="Desktop source targets: macOS, Windows, and Linux" /></a>
+  <a href="https://github.com/Evan1108-Coder/frondose/releases"><img src="https://img.shields.io/badge/release-source%20preview-b35900?style=flat" alt="Source preview — see release status" /></a>
+</p>
 
-**Current direction: completely local, single owner.** Normal `npm start` and
-`npm run dev` enforce the local edition: no Frondose signup, sign-in, or local
-password. Existing workspaces, the local profile, and historical attribution are
-preserved. Optional provider connections may still require the provider’s own
-sign-in and network.
-See [the full local product scope and implementation ledger](docs/local-first-roadmap.md).
-Older hosted/team checkpoints below are historical and do not describe the current default product.
+<p align="center">
+  <a href="docs/images/readme-working-session.webp"><img src="docs/images/readme-working-session.webp" alt="A real Frondose working session: editing note search on the left and reviewing its Git diff on the right" width="1120" /></a>
+  <br />
+  <sub>Frondose in use on a sample project: editing search by saved tags and reviewing the uncommitted change.</sub>
+</p>
 
-After the normal install/build, `npm run local -- --open` starts the local
-edition and opens its loopback URL. Omitting `--open` never launches a browser.
-It does not install agents, authenticate providers or start inference. The
-launcher does not kill a process already using its configured port.
+<h2 align="center">Keep the whole project in view.</h2>
 
-## Local desktop refresh
+<p align="center">
+  When tasks live on a board, agent sessions in terminals, and review in a separate Git tool, picking up where you left off means piecing the work back together. Frondose puts the plan, project files, agent sessions, and changes in one local desktop workspace.
+</p>
 
-### Current local tool availability
+<p align="center">
+  <a href="https://frondose.com/">Website</a> ·
+  <a href="#showcase">Showcase</a> ·
+  <a href="#agents">Agents</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="https://github.com/Evan1108-Coder/frondose/releases">Releases</a>
+</p>
 
-Generic embedded Apps, Open App and Open in Apps are retired. Their old tab
-metadata is retained only to explain retirement; it never launches an app.
-Browser, Editor, Source control and Worktrees remain purpose-built tools.
-Open **Settings → CLI Agents → Open AI Sessions** for structured Chat, Terminal,
-and shortcuts to installed AI desktop apps. Computer Use, Dictation, and
-Emulators & environments are labelled **Coming Soon**, with no launch controls.
-There is no Plugins tab or extension host in this release.
+## Showcase
 
-Structured Codex uses its supported installed runtime; structured Claude Chat
-requires `FRONDOSE_CLAUDE_API_KEY` on the local
-host. Terminal CLIs and external apps retain their own sign-in. AI requests and
-native actions are never launched by restoring a tab. SDKs, device images and
-container images are not automatically installed or downloaded.
+<table>
+<tr>
+<td width="44%" valign="middle">
+<h3>🗂️ To Do List</h3>
+<p>Sort small tasks by urgency and importance. Keep finished and archived work out of the active board, and attach the links, files, or notes you’ll need when you get to a task.</p>
+</td>
+<td width="56%"><a href="docs/images/readme-todos.webp"><img src="docs/images/readme-todos.webp" alt="Priority columns on the To Do List board" width="100%" /></a></td>
+</tr>
+<tr>
+<td width="44%" valign="middle">
+<h3>🧭 Work Plan</h3>
+<p>Start with active to-dos and optionally pull in open Routes. Drag work into Do first, In parallel, Tomorrow, or Later. Reordering the plan leaves the source records unchanged and doesn’t start an agent.</p>
+</td>
+<td width="56%"><a href="docs/images/readme-work-plan.webp"><img src="docs/images/readme-work-plan.webp" alt="Work Plan lanes showing to-dos and Routes together" width="100%" /></a></td>
+</tr>
+<tr>
+<td width="44%" valign="middle">
+<h3>🛤️ Routes</h3>
+<p>Use a Route for work that needs a brief and an outcome, not just a checkbox. Give it a project, a priority, and a status so it’s clear what’s ready, underway, or waiting for review.</p>
+</td>
+<td width="56%"><a href="docs/images/readme-routes.webp"><img src="docs/images/readme-routes.webp" alt="Routes list with project names, priorities, and review statuses" width="100%" /></a></td>
+</tr>
+<tr>
+<td width="44%" valign="middle">
+<h3>🏷️ Areas and projects</h3>
+<p>Separate the work by responsibility or by project. An Area can keep its own overview, Routes, to-dos, Work Plan, documents, resources, and updates close together.</p>
+</td>
+<td width="56%"><a href="docs/images/readme-areas.webp"><img src="docs/images/readme-areas.webp" alt="Area overview with project work grouped in one place" width="100%" /></a></td>
+</tr>
+<tr>
+<td width="44%" valign="middle">
+<h3>📝 Documents and workspace tabs</h3>
+<p>Keep a product brief next to your reference pages and CLI sessions. Open a linked project’s files in the editor or use split views when you want to look at two things at once.</p>
+</td>
+<td width="56%"><a href="docs/images/readme-workspace.webp"><img src="docs/images/readme-workspace.webp" alt="A product brief open beside tabs for reference and agent work" width="100%" /></a></td>
+</tr>
+<tr>
+<td width="44%" valign="middle">
+<h3>📚 Resources</h3>
+<p>Save references near the work they support. Attach links, notes, and files to tasks, so opening a task also brings back the material you need to do it.</p>
+</td>
+<td width="56%"><a href="docs/images/readme-resources.webp"><img src="docs/images/readme-resources.webp" alt="Saved research references shown in the Resources view" width="100%" /></a></td>
+</tr>
+<tr>
+<td width="44%" valign="middle">
+<h3>⏱️ Local automations</h3>
+<p>Set up reviewed prompts for repeat tasks like a morning brief or documentation pass. Inspect the proposed work before enabling a schedule. Scheduled runs need the local host awake and the selected runtime ready.</p>
+</td>
+<td width="56%"><a href="docs/images/readme-automations.webp"><img src="docs/images/readme-automations.webp" alt="Available automation recipes and their cadence" width="100%" /></a></td>
+</tr>
+</table>
 
-Rich Previews supports bounded images, PDF pages, isolated HTML/Mermaid, media,
-CSV/TSV and saved notebooks. Versions distinguishes local checkpoints from
-local Git history and explicit GitHub actions. Current in-app Docs describe each
-tool's setup and limits. Source/build tests are not evidence of real provider,
-device, microphone or public-release acceptance; the installed owner build is
-not updated by a source build.
+### More of the workspace
 
-The current refresh implements a directory-bound workspace and browser-style
-mixed-content tabs while keeping Frondose's project planning, Routes, progress
-and result review. Normal sidebar/file navigation replaces the active tab,
-except an AI CLI always stays open and navigation opens beside it. New tab
-explicitly opens another view. Existing multi-project data
-and conversations are retained rather than silently moved or deleted.
+| Tool | What it’s for |
+| --- | --- |
+| **Terminal and agent sessions** | Run a local shell or an installed coding CLI in a project folder. Open supported agents in structured Chat when that provider’s setup is ready. |
+| **Source control and worktrees** | Inspect local diffs and history. Keep independent work in separate Git checkouts. Connecting GitHub is optional. |
+| **File explorer and previews** | Find and edit local files, read Markdown, and preview supported assets such as PDFs and images. |
+| **Activity and support logs** | Review recorded workspace actions. If you need help, copy the relevant dated log excerpt and review it before sharing. |
+| **Desktop presence** | On macOS, use the menu bar icon to return to your workspace. Keeping Frondose open in the background is a separate option. |
 
-- The far-right file explorer supports filename/content search, source/Markdown
-  views and conflict-aware saves. Unsaved changes are guarded before navigation.
-- Terminal views use Orca-derived split-tree algorithms over Frondose's real
-  xterm/PTY service. Installed CLI choices are discovered without starting login
-  or inference. An explicit Terminal/AI CLI choice opens directly, with no runtime
-  form or extra execution confirmation. It starts in the linked workspace folder,
-  or the server's OS home when no folder is linked; this does not bind home as a
-  project or expose it in file/Git APIs. Direct CLIs use their own login and native history; Codex and
-  Claude Code have explicit resume pickers. Quick Commands save text until an
-  explicit Insert/Run/Send. See [native CLI behavior](docs/native-cli-sessions.md).
-- Tabs support persistent names, safe refresh, vertical orientation and up to
-  eight resizable views, including live drag previews and pane docking. Moving
-  or refreshing a saved CLI view never replays a launch or prompt.
-- The Electron host provides isolated Chromium browser tabs through a typed
-  bridge. Native file selection and onboarding's automatic welcome notification
-  use platform interfaces, not imitation OS dialogs. Native notification
-  delivery reports actual acceptance/failure, not just API availability.
-  Browser downloads, popups, media grants,
-  Design Mode and remote browser control are not enabled in this slice.
-- Skippable/replayable setup, right-corner tips and short feature introductions
-  have local preferences. Opt-in notifications observe canonical run transitions
-  and an observed live terminal exit/error; arbitrary terminal/TUI reply completion
-  is not inferred.
-- Optional GitHub controls detect the linked directory's local remote and use
-  explicit GitHub CLI authorization. Branch changes reject active work and dirty
-  files; Frondose never automatically stashes, resets, pushes or initializes a
-  repository. See [local Git/GitHub](docs/local-git-github.md).
+<details>
+<summary>Watch To Do List and Work Plan in 10 seconds</summary>
 
-After building the client, `npm run desktop` starts its own local server.
-If the port is already in use, close the other server when it is safe or set
-`PORT` to a free loopback port; the desktop will not trust an existing listener.
-This is the **Windows desktop branch (`master-windows`)**. On Windows, `npm run desktop:pack` builds an unpacked desktop app and `npm run desktop:dist` builds its NSIS installer and ZIP. Both commands reject other host operating systems or packaging targets. Native Windows tray controls, ConPTY terminals, and the authenticated Windows named-pipe bridge.
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/readme-work-plan.webp" />
+  <source type="image/webp" srcset="docs/images/readme-workflow.webp" />
+  <img src="docs/images/readme-work-plan.webp" alt="A screen recording showing the priority board and how active tasks appear in Work Plan" width="960" />
+</picture>
 
-The desktop branches share application history. Use [master-mac](https://github.com/Evan1108-Coder/frondose/tree/master-mac) for macOS, [master-windows](https://github.com/Evan1108-Coder/frondose/tree/master-windows) for Windows, or [master-linux](https://github.com/Evan1108-Coder/frondose/tree/master-linux) for Linux. Port shared fixes without replacing each branch's native target and CI configuration.
-Packaging uses private no-spaces staging, installs/rebuilds production native
-dependencies only there, includes third-party notices and checks that checkout
-node-pty binaries were not modified. Run packaging through npm; developers whose
-temporary path contains spaces can set `FRONDOSE_DESKTOP_STAGING_ROOT` to a private
-writable no-spaces location. No workspace database or `.env` is a packaging input.
+</details>
 
-macOS source and unpacked-application fixture checks have exercised isolated
-Chromium and an actual packaged native PTY. Windows/Linux test/build/smoke jobs
-are defined in `.github/workflows/local-desktop.yml`, but defining a matrix is not
-evidence that those jobs passed. Local Mac packaging requests a sealed ad-hoc
-signature for notification identity. This is not Developer ID signing or
-notarization; distribution signing requires the owner's release configuration.
+## What to use Frondose for
 
-### Install a local Mac update from Frondose
+### Start a feature with enough context
 
-An updater-enabled packaged Mac build with no public feed can offer an
-owner-staged `Frondose.app`. Build a newer stable version with
-`FRONDOSE_DESKTOP_BUILD_VERSION` and a separate `FRONDOSE_DESKTOP_OUTPUT_DIR`,
-then run `node scripts/stage-local-update.mjs /path/to/Frondose.app`. This
-registers a verified copy, not a download URL. Click **Update** in the
-bottom-right popup, or check **Settings → App updates**. Frondose checks for
-drafts, other windows, and running work before it quits, installs, and reopens.
-If blocked, it names the remaining work. **Review items to close** can stop only
-explicitly confirmed owned terminals and close unused blank Browser pages. It
-does not discard drafts, close loaded pages, or start the installation itself.
-It keeps the old app and a workspace backup in a private `.frondose-local-update-*`
-folder next to the installed app. Same-version builds and downgrades are not
-offered. Ad-hoc signing checks local bundle integrity, not publisher identity;
-stage only builds you trust. Public signed updates are a separate channel.
+Put a larger change in a Route. Keep the success criteria in its brief and attach the relevant notes, issues, or files. When you’re ready to implement, open your installed coding agent in the project folder. Keep the Route open so you can compare the result with what you asked for.
 
-This is selective licensed reuse, **not a complete Orca port**. Terminals survive
-view replacement but not a server/OS shutdown; Orca's independent persistent PTY
-daemon, full terminal add-on suite, secure phone pairing/transport, visual browser
-tools and broader local-product work remain unfinished. Native terminals/CLIs
-run as the OS user: a project directory is not a sandbox. Cloud AI still needs
-network access and receives the prompts the owner explicitly sends.
+### Work on two things without losing either
 
-**The workspace JSON archive is a partial export**, not a full backup. It can
-restore supported workspace records into a new workspace. It does not contain
-project files, uploaded file contents, To Do List items, local Automations,
-AI Sessions Chat transcripts, native CLI history, workspace activity, or credentials. Keep separate
-protected backups of the project directory and Frondose data as appropriate.
+Put the urgent change in **Do first** and the independent one in **In parallel**. If the code needs to stay separate, use different Git worktrees. Keep the agent and related files accessible while you work on something else. Work Plan helps you decide the order; it doesn’t run the work for you.
 
-See the [implemented and remaining local-product ledger](docs/local-first-roadmap.md),
-[Orca source review](docs/orca-reuse-review.md) and
-[exact source hashes and adaptation ledger](third-party/orca/NOTICE.md).
+### Review work before you ship it
 
-## Earlier product checkpoints
+Open the project files and Git changes side by side. Inspect what changed, run checks in a terminal, and update the Route when the result is ready. If you stop halfway through, the brief, task status, and reference material stay in the workspace.
 
-The following records preserve previous capabilities and setup notes. Where they
-conflict with the local desktop refresh above, use the current implementation
-ledger rather than treating the older UI descriptions as the new navigation.
+## Agents
 
-Personal agent status: [current capabilities, Your dot comparison and required setup](docs/personal-agent-capabilities.md).
+Frondose can discover many installed coding CLIs. Here are some of the tools in its terminal launcher:
 
-Formerly Talvori and Rumbo. See the [rebrand and provider-consent checklist](docs/frondose-rebrand.md)
-for compatibility, new logo assets and required provider-dashboard changes.
+<p>
+  <kbd><img src="public/brand/runners/claude.svg" alt="" width="16" valign="middle" /> Claude Code</kbd>
+  <kbd><img src="public/brand/runners/codex.svg" alt="" width="16" valign="middle" /> Codex</kbd>
+  <kbd><img src="public/brand/runners/grok.svg" alt="" width="16" valign="middle" /> Grok</kbd>
+  <kbd><img src="public/brand/runners/cursor.svg" alt="" width="16" valign="middle" /> Cursor</kbd>
+  <kbd><img src="public/brand/runners/copilot.svg" alt="" width="16" valign="middle" /> GitHub Copilot CLI</kbd>
+  <kbd><img src="public/brand/runners/gemini.svg" alt="" width="16" valign="middle" /> Gemini CLI</kbd>
+  <kbd><img src="public/brand/runners/muse.svg" alt="" width="16" valign="middle" /> Muse Code</kbd>
+  <kbd><img src="public/brand/runners/opencode.svg" alt="" width="16" valign="middle" /> OpenCode</kbd>
+  <kbd><img src="public/brand/runners/amp-acp.svg" alt="" width="16" valign="middle" /> Amp</kbd>
+  <kbd><img src="public/brand/runners/antigravity.svg" alt="" width="16" valign="middle" /> Antigravity</kbd>
+  <kbd><img src="public/brand/runners/pi.svg" alt="" width="16" valign="middle" /> Pi</kbd>
+  <kbd><img src="public/brand/runners/omp.svg" alt="" width="16" valign="middle" /> Oh My Pi</kbd>
+  <kbd><img src="public/brand/runners/hermes.svg" alt="" width="16" valign="middle" /> Hermes Agent</kbd>
+  <kbd><img src="public/brand/runners/devin.svg" alt="" width="16" valign="middle" /> Devin CLI</kbd>
+  <kbd><img src="public/brand/runners/goose.svg" alt="" width="16" valign="middle" /> Goose</kbd>
+  <kbd><img src="public/brand/runners/auggie.svg" alt="" width="16" valign="middle" /> Auggie</kbd>
+  <kbd><img src="public/brand/runners/cline.svg" alt="" width="16" valign="middle" /> Cline</kbd>
+  <kbd><img src="public/brand/runners/codebuddy-code.svg" alt="" width="16" valign="middle" /> CodeBuddy</kbd>
+  <kbd><img src="public/brand/runners/factory-droid.svg" alt="" width="16" valign="middle" /> Factory Droid</kbd>
+  <kbd><img src="public/brand/runners/kilo.svg" alt="" width="16" valign="middle" /> Kilocode</kbd>
+  <kbd><img src="public/brand/runners/kimi.svg" alt="" width="16" valign="middle" /> Kimi</kbd>
+  <kbd><img src="public/brand/runners/kiro.svg" alt="" width="16" valign="middle" /> Kiro</kbd>
+  <kbd><img src="public/brand/runners/mistral-vibe.svg" alt="" width="16" valign="middle" /> Mistral Vibe</kbd>
+  <kbd><img src="public/brand/runners/qwen-code.svg" alt="" width="16" valign="middle" /> Qwen Code</kbd>
+  <kbd>+ other tools through Terminal</kbd>
+</p>
 
-A local-first, solo-first AI work environment. Frondose is evolving around **Intent → Route → Run → Output → Review → Memory**: give specialized agents controlled context, conduct persistent conversations, and review their work. Project management supports that lifecycle rather than requiring a human team.
+- **Terminal** runs the CLI you’ve installed. Use the provider’s normal setup, sign-in, and permissions. If a tool isn’t listed, you can still run it from the shell if it’s available on your computer.
+- **Structured Chat** is a separate surface with provider-specific support. Codex uses its installed runtime; structured Claude Chat needs an API key. Running Claude Code in Terminal uses the CLI’s own sign-in instead.
+- **Session history** depends on the provider. Codex and Claude Code have native resume pickers; a terminal-only tool doesn’t automatically get a Chat transcript.
 
-This transition is incremental. See the [ordered implementation plan](docs/solo-ai-direction.md), [current product status](docs/product-expansion-status.md), and [schema and migration contract](docs/schema.md). Areas, shared provider connections with independent Agent Studio profiles, versioned Skills, reviewed run context, manually advanced multi-agent Workflows, an opt-in run-private native-tool bridge, and the Today command center are implemented foundations. Skill evaluation records exact case-bound provider artifacts with manual verdicts and same-input comparisons. Routes may explicitly require criterion-level evidence before exact-version output approval, retaining immutable accepted checklists. Broader reliability and automation expansion remain unfinished.
+[CLI setup and session history](docs/native-cli-history-status.md) · [Provider connections](docs/connection-setup.md)
 
-Workspace Settings supports an optional uploaded, square-cropped picture. Custom Route and project statuses can carry a chosen line icon without changing lifecycle behavior. The top header groups global Search (including settings and Docs), Focus, Settings, language status, and profile. The UI is currently fully available only in English; the language control explains that broader translations are not yet shipped. AI provider cards lead to provider-specific setup pages before any external authorization.
+## Product
 
-## Organize your workspace
+**A local-first, single-owner workspace.** Frondose doesn’t ask for a Frondose account. Workspace records are stored on your device, and linking a project folder leaves the project where it is.
 
-- **Frondose** is the dedicated assistant entry point, with a first-use name/purpose/guidelines quiz and six-color visual identity. Existing conversations remain readable; setup gates new ones. Connection readiness, persistent conversations, a chat switcher, explicit model selection and Settings → Frondose remain available. Documents, Routes, projects, updates and Workbench can prepare a source-linked request; `/frondose` prepares a draft, never runs a terminal command. An explicit Send captures the exact current context; elevated tools and project-file access still require review. Account model catalogs are not currently enumerable through the CLI bridge: provider defaults and configured IDs are labeled accordingly, not presented as verified account availability. Low-risk Route creation and self-linking can run under an explicit per-user workspace policy; higher-risk changes stay pending for review. See [Frondose setup and boundaries](docs/frondose-agent-onboarding.md).
+**Bring your own services.** A GitHub or AI connection is optional. Those services handle their own sign-in, access, quotas, and billing. They can make network requests when you use them; your local workspace isn’t a hosted collaboration service.
 
-- **Today** separates human decisions, executing work, outputs awaiting review, proposed next actions and recent context. Area/Project filters apply to this read-only summary; snoozing remains a browser-personal preference. Failed runs, repeated recorded error codes, due knowledge reviews and outdated Workflow profile pins are inspectable without launching work. Following, Recent, Activity and check-ins remain available. New navigation labels retain existing stored links and sidebar customization.
-- **Customize sidebar** is available in the workspace menu, sidebar footer, Settings → Appearance, and search. Reorder sections with accessible up/down controls, choose Always show / With activity / Hide, set count/dot/no badges, and choose row spacing. Save applies the layout; Cancel discards it; Reset layout preserves favorites and shortcut preferences. These preferences belong to this browser and workspace, not other teammates or devices.
-- **Favorites** pin projects, Areas, routes, chats, agents, memory, outputs, sessions, Workbenches, documents and saved views using the top-bar pin (or `F` when not typing). Favorites use current names and hide archived records. Individual sidebar items can be hidden and restored without archiving content.
-- **Focus** collects pending permissions, blocked/review routes, failed sessions, running work, and ready routes. Filter by project or text. Marking a failure seen only affects your Focus list; it never changes or deletes the session. Approvals must still be reviewed individually.
-- **Your agents** in the sidebar shows profiles and active-session counts. The roster includes Favorites and Working now filters. **Chat with agent** opens an existing direct workspace chat or creates one; it does not send a message, connect an account, or launch an agent.
-- **Keyboard:** `Cmd/Ctrl K` opens search, `G` then a section letter navigates, `N` then `R/P/T/C/A/M/S` opens a Route/project/Area/chat/agent/memory/session form (the Area shortcut retains its legacy `T` key), `C` creates a Route, `[` toggles navigation, `Shift B` customizes the sidebar, and `?` opens searchable shortcut help. Creation preserves the current project where appropriate. Letter keys are ignored while typing or inside dialogs, and can be disabled in shortcut help. Shortcuts never approve requests or start AI execution directly.
+**You choose when work runs.** A task or Route can exist without an agent session. Reordering work or opening a saved tab doesn’t send a prompt. Review automation setup before enabling a schedule, and inspect Git changes before committing or pushing.
 
-A local-first workspace for projects, conversations, and AI workers. A **Route** connects an intention to its project, chat, agent sessions, and outcome.
+[Local Git and GitHub](docs/local-git-github.md) · [Security policy](SECURITY.md) · [Implementation and limitations](docs/product-expansion-status.md)
 
-## Setup
+## Installation
 
-Requires Node.js 22.17+ or 24+. Node 22.16's Windows file-identity bug is not worked around by weakening credential-file checks. The reviewed-action executor uses SQLite's transaction-state API; this pass was verified with Node 25.8.2.
+### macOS early preview
 
-```sh
-npm install
-npm run dev
-```
+Download Frondose from [frondose.com](https://frondose.com/). In **Apple menu → About This Mac**, choose the **Apple Silicon** DMG if you see an Apple chip (such as M1 or M4), or the **Intel** DMG if you see an Intel processor.
 
-Open [Frondose](http://127.0.0.1:4174). The server binds to loopback only. A new installation starts with an empty workspace setup; existing local records are preserved during schema upgrades.
+1. Open the DMG and drag **Frondose** into **Applications**.
+2. Open Frondose from **Applications**. These preview builds aren’t signed with an Apple Developer ID or notarized, so macOS may block the first open.
+3. If you downloaded the app directly from frondose.com and choose to proceed, open **System Settings → Privacy & Security**, find the message about Frondose, and click **Open Anyway**. Confirm the prompt. This approves only Frondose; leave Gatekeeper enabled. If your Mac doesn’t offer that option, don’t disable its protections.
 
-## Usage
+See [Apple’s guidance on opening an unnotarized app](https://support.apple.com/en-us/102445). For Windows and Linux, see the source instructions below.
 
-See [product expansion status](docs/product-expansion-status.md) for the detailed implementation/limitations ledger. New connected workflows include project Workbench (files, Git, real terminals), Home, supervised work plans and repeat Routes, versioned outputs/review, immutable context, knowledge revisions, document and saved-view pages, and project timelines. **The full proposed roadmap is not finished, and this build is not a public multi-user service.**
+### Run from source
 
-- Floating sidebar with an extremely subtle navigation-only gradient, centered empty states, responsive layouts, dark/light/system themes, comfortable/compact density, interruptible disclosures, reduced motion, accessible dialogs, and keyboard navigation.
-- Resizable workspace and Settings sidebars, edge hover-reveal after hiding, an optional full-width sidebar with an inert draggable/resizable page miniature, configurable header quick access, and a draggable edge-snapping dock for pins hidden from the header. See [sidebar sizing and motion](docs/sidebar-motion-and-sizing.md). Workbench arrival and linked-content previews are documented in [Workbench motion](docs/workbench-motion.md).
-- Create and switch workspaces. Create, edit, search, archive, and restore projects, Routes, chats, agents, and memory notes.
-- Full project spaces with a Markdown brief, Area, lead, start/target dates, milestones, routes, documents, related conversations, activity, repository/folder links, and project memory.
-- Areas organize domains such as Product, Engineering, Research or Personal administration. Existing Team IDs, resources, ownership, history and access grants are preserved. Areas retain scoped projects, Routes, updates, resources and documents; Contacts is optional and existing directory entries are retained.
-- Area settings save instructions, default agent selections, reusable Context Packs, read-tool preferences and a review-only policy. These are preparation defaults, not permission grants. Selected Area instructions and packs enter the Context Inspector for explicit review before execution.
-- Route status, priority, due date, assigned agent, filters, sorting, list/board views, and drag-to-change status.
-- Project-aware conversations with persistent drafts, chat/message search, pinning, text/image previews, copying, message-to-Route, message-to-memory, and Markdown export. The composer explicitly selects a local note or one agent recipient.
-- General chat works without a linked folder. Choose project read-only or coding access when working with local files; those modes require a specific project or agent folder. General chat uses a disposable private CLI working directory with restricted tools, not your home or Frondose's storage folder.
-- Lucide interface icons use Morphicons for state transitions and restrained pointer feedback. Keyboard and reduced-motion preferences keep state changes immediate. Frondose uses the new blue T mark; empty states use distinct generated photographic artwork rather than interface glyphs.
-- Direct agent sends use a persisted, idempotent turn with visible progress, stop, failure, and retry. Interrupted or failed replies can retry the original message without duplicating it. Uncertain network deliveries retain their send keys across navigation/reload.
-- Searchable agent roster with a detail inspector, setup status, profile presets, editing, duplication, pause/resume, and recoverable archiving. Agent-linked session history uses stable IDs, not names.
-- Agent Studio content history compares saved versions and restores selected instruction fields only after an exact-text preview and confirmation. Restoration creates a new version without changing provider accounts, models, folders, context or permissions. Skill definition comparison shares the same code appearance and does not transfer test evidence or publish anything.
-- Recorded usage is available on run details, Agent Studio and Settings → Usage & limits, grouped by agent, project or Workflow. Provider token families remain separate, missing metrics stay unknown, and partial coverage is visible. Claude client cost estimates are labeled as estimates—not invoices. No account balance, remaining subscription percentage or spend-limit enforcement is claimed.
-- Knowledge conflict review records exact approved entry pairs and a human rationale. Keep both or explicitly supersede one; past context remains unchanged. An optional literal same-title difference scan finds review candidates, not all semantic contradictions. Open reports never silently remove sources or authorize actions.
-- Workbench checkpoints save bounded text-file snapshots in a linked Git repository. Preview selected files, explicitly confirm a restore, and inspect its recovery snapshot and per-file outcome. Newer edits, changed permissions/roots and active sessions block unsafe restores. Git history and the index are untouched. This is manual, per-file recovery—not an atomic repository backup or automatic agent rollback.
-- Agent instructions and default folders. Preview the selected project, route, chat, and working folder before starting work; choose whether to include chat and memory. See [agent behavior and verification](docs/agents-refresh.md).
-- Live Codex sessions for analysis or project edits. Live Claude sessions for restricted read/search analysis. Stream events and responses into the local session history and linked chat; stop active work.
-- Runs can be renamed and starred or recoverably archived after stopping. Starred collects personal shortcuts across the workspace and is linked from Profile; sidebar tabs can be hidden and restored in Customize sidebar. Update and run-event icons have distinct Frondose-authored glyphs in the shared Icons catalog, with personal per-workspace choices in Settings → Milestones & updates.
-- Structured Route, Project and Chat templates can ask up to 24 custom questions and save their pinned answers with each created item. Settings → Field defaults pre-discovers safe text/search/typed input sites across creation, existing-item, Settings and repeated-row editors, plus active template text questions. Browser-personal primary values, global/per-field/per-value switches, numbered shortcuts and immediate undo preserve existing text; existing records and auto-saving Settings require an explicit shortcut. Credentials, sensitive forms and non-text controls remain excluded.
-- Use Frondose for supported workspace-action proposals and review them explicitly; use Schedule on a conversation message or supported pending action proposal for later work. Settings → Scheduled messages & actions collects accessible schedules, with recorded results in Activity. Scheduling a reviewed action pins its exact target snapshot, not arbitrary future authority. The Playbooks multi-step builder and dispatchers are retired, with stored definitions and receipts preserved as inert history. Existing manual Workflows and preview-and-apply Route rules remain separate and unchanged. See [templates, field defaults and scheduled work](docs/templates-defaults-playbooks.md) and the in-app Docs articles.
-- Reviewed live runs may explicitly opt into a private per-run MCP bridge. Read tools return only context captured in that run's approved manifest. Write tools create idempotent pending-review requests; permission requests never grant access, handoffs never start agents, memory remains draft, and submitted output remains review-needed. The bridge is revoked when the run stops or completes and has no browser invocation endpoint.
-- Clearly labeled local simulations for testing session events, approval, denial, and stopping without contacting accounts.
-- Inbox for outstanding decisions and session updates. Read state and notification preferences persist.
-- Local Codex/Claude runner setup, plus explicit OpenRouter and configured Hugging Face browser authorization, account checks, model discovery, tests and disconnect. Non-AI Plugins remain paused. See the provider table below.
-- Searchable slash commands in chat and Workbench. The registry includes Frondose, agent, Git, and connection namespaces; only commands with a real handler are executable. Catalog-only and external connection commands are labeled as previews. Workbench Git/shell commands always open the existing machine/command review and confirmation dialog before execution; raw terminal input is never intercepted.
-- Typed project and Route updates with threaded replies, recoverable archiving, and recorded `@agent` requests. An agent mention in an update does not contact or start that agent; users must review and launch agent work separately.
-- Profile/image settings, workspace editing, appearance, session defaults, JSON exports, archive restore, and diagnostics.
-- No silent demo fallback: failed requests show errors, and rejected optimistic changes roll back.
-- Frondose-authored dropdowns, date picker, dialogs, confirmations, validation, and tooltips, with keyboard navigation and focus management. File selection and provider authorization retain their required browser/OS interfaces.
+Requirements: **Git** and **Node.js 22.17 or later in the 22.x line, or Node.js 24+**. Choose the branch for your desktop:
 
-## Connections
-
-**Personal computer runner checkpoint:** AI connections now includes owner-approved pairing and read-only runtime discovery for macOS, Windows and Linux. The developer helper is `npm run runner -- pair --server <Frondose-origin>`; it prompts privately for a short-lived code. Keep the helper running with `npm run runner -- run` after browser confirmation. No packaged installer is available. The pinned licensed Paseo catalog contains 47 provider identities, **not 47 released adapters**. Per-agent computer/sharing/session settings are disabled preparation; saving them blocks live use of that profile until removed explicitly. Remote execution, shared-session dispatch and native history import/resume are not released. See [setup, license and exact limitations](docs/paseo-reuse.md).
-
-The sidebar's **AI connections** page offers 16 personal API-key providers plus OpenRouter/Hugging Face browser authorization and registered GitHub Copilot OAuth. Copilot uses the pinned official SDK with per-user tokens, fresh private empty sessions, no native/file tools and explicit model verification. Codex and Claude CLI accounts remain local-only; public mode never shares them. A guarded invite-only backend (`npm start`) is available behind HTTPS after owner/app setup, but no public deployment or live paid-account verification has been completed. Provider charges remain each user's responsibility. See [connection status, registrations and hosting prerequisites](docs/ai-connections.md).
-
-The non-AI service marketplace below is preserved under **Settings → Plugins** but is paused. Existing records remain; new authorization, synchronization, imports and provider actions are disabled until explicitly re-enabled and verified.
-
-The Plugin catalog describes planned adapters for GitHub, GitHub Actions, GitHub Packages, Google Drive, Docs, Sheets, Slides, Linear, Jira, Slack, Figma, and FigJam. Adapter code and fixture tests are retained, but their live account/resource/action paths are blocked in this release. Catalog controls and older records do not imply working authorization or synchronization.
-
-See [workspace connector setup and exact supported operations](server/connectors/README.md). These adapters require operator-owned provider application registrations before a user can authorize an account. Their implemented action sets are intentionally explicit: this is not complete feature parity with each external product, a native Slides/Figma editor, or arbitrary two-way synchronization.
-
-The active local runner and browser-account routes are separate:
-
-| Provider | Implemented path | Current scope |
-| --- | --- | --- |
-| Codex | Existing local CLI sign-in | Reviewed analysis or project work on this machine; not public subscription OAuth |
-| Claude Code | Existing local CLI sign-in | Restricted read/search analysis on this machine |
-| OpenRouter | Browser authorization | Reviewed conversations/scheduled prompts and pending workspace-action proposals; explicit model, no native/file tools |
-| Hugging Face Inference | Browser OAuth after operator setup | Same bounded conversation/action-proposal path; explicit model, no native/file tools |
-
-[AI connections and navigation](docs/ai-connections-navigation.md) explains current routes, Plugin boundaries, header shortcuts and the floating dock. [Connection setup and provider limitations](docs/connection-setup.md) documents prerequisites and future Plugin boundaries. Live provider compatibility still needs account-owner verification; automated tests do not contact real accounts or consume model usage.
-
-## Validation
-
-Run `npm test`, `npm run build`, and `npm run test:sites` from the repository root. The [October 2026 checkpoint](docs/october-2026-checkpoint.md) records the current test counts, browser smoke checks, and known limits. Passing local tests does not verify account-specific AI models, provider billing, Plugin authorization, or public hosting.
-
-## Local data and permissions
-
-New installation data is in `.frondose/frondose.sqlite`; upgraded installations retain `.rumbo/rumbo.sqlite`. Optional legacy GitHub/Google credentials are in the private data directory's owner-only `integrations.private.json`; they are not encrypted and do not enter exports or browser state. The local server denies static access to both private directories, environment files, and key files.
-
-Do not expose this server to a network. The app uses the current computer’s local profile; old Frondose sessions and invitations no longer authorize access. Use your operating system’s screen lock and disk encryption to protect local data.
-
-New workspace OAuth credentials use AES-256-GCM encryption; the private encryption key is stored separately in the private data directory's `connections.key` (or supplied by the operator). Never publish this directory. Legacy credentials described above retain their existing separate storage and are not silently migrated. Workspace exports exclude credentials, governance/account data, and connection caches.
-
-Live sessions send the chosen accessible context to the selected provider. An explicitly delegated connection can expose bounded cached context and reviewed action proposals to an allowed agent. Native tools additionally require an explicit Context Inspector opt-in, a connected profile, the active canonical run, its pinned profile and original sponsor, the captured source manifest, and current scope access. Both the original sponsor’s and reviewer’s current authority are checked before an approved write is applied. Live CLI project-file permissions remain separate and do not provide interactive per-command approvals. Stopping a session revokes its native bridge but does not undo edits already made by the provider process.
-
-Archived records can be restored. Workspace JSON exports can be imported into a new workspace through Settings → Import & export. Imports remap content references, reset approvals and work-plan state, pause repeat schedules, and never restore credentials, active processes or local folder permissions. They are not full installation backups. Back up the active private data directory when the app is stopped to preserve the full installation.
-
-The Areas migration is additive: storage keeps the legacy `teams` table and `team_id` references. Area settings accompany workspace export/import with reference remapping and review-only permission policy. Legacy Team-directory contacts are not deleted when hidden. See [schema and recovery guidance](docs/schema.md) before changing local data.
-
-## Verify
+| Platform | Branch |
+| --- | --- |
+| 🍎 macOS | `master-mac` |
+| 🪟 Windows | `master-windows` |
+| 🐧 Linux | `master-linux` |
 
 ```sh
-npm test
+git clone --branch master-windows https://github.com/Evan1108-Coder/frondose.git
+cd frondose
+npm ci
 npm run build
+npm run desktop
 ```
 
-Tests cover isolated SQLite persistence, cross-workspace validation, optimistic state and rollback, context selection, mocked provider processes and OAuth, stopping races, account-secret redaction, local host protection, and build packaging. Browser QA exercises the actual app using a separate temporary database.
+On Windows, `npm run desktop:pack` creates the unpacked app and `npm run desktop:dist` builds the NSIS installer and portable ZIP. Build both on Windows. For the local web workspace, run `npm run local -- --open` after building. That view does not expose native desktop features.
 
-The production build includes Sites-compatible static packaging, but the hosted worker does not provide the local SQLite/CLI runtime. The complete application currently runs through the local Vite server.
+### First five minutes
 
-## On-screen notifications
+1. Create a local workspace. Link a project folder when you’re ready to open its files and Git work.
+2. Add a to-do or create a Route. Open Work Plan and put it in **Do first**.
+3. Open a terminal or installed coding agent in another tab. When you have a change to review, open Source Control.
 
-Errors and confirmations arrive at the top of the window with a short damped-spring animation. The × button dismisses them without closing a form or discarding its contents. Settings → Notifications → Display duration offers 3, 5, 8 or 12 seconds, or **Until dismissed**. This preference is browser-local, not a workspace setting. Timers pause on hover, keyboard focus and hidden tabs; Undo gets at least 10 seconds. OS and app reduced-motion preferences remove travel. Persistent server-failure state remains visible in the connection indicator after a notice is dismissed.
+### Develop and troubleshoot
 
-## Keyboard shortcuts
+- Run `npm test` for the source test suite. See [Contributing](CONTRIBUTING.md) for project conventions.
+- If a local runtime, provider, or desktop tool isn’t ready, check [Troubleshooting](TROUBLESHOOTING.md).
+- [Open an issue](https://github.com/Evan1108-Coder/frondose/issues) for a reproducible problem. Use the [security policy](SECURITY.md) for sensitive reports.
 
-`Cmd/Ctrl + K` searches work, messages, documents, outputs, saved views and actions, with optional `type:`, `project:` and `status:` filters. `C` opens a new Route form. `Cmd/Ctrl [` and `Cmd/Ctrl ]` navigate in-app history without leaving the workspace. Press `G` followed by a section letter to navigate; `?` lists every current shortcut. Letter shortcuts are inactive while typing and can be disabled.
+## Acknowledgments
+
+Frondose includes components adapted from [Orca](https://github.com/stablyai/orca). See the [third-party notice](third-party/orca/NOTICE.md). The [older development notes](https://github.com/Evan1108-Coder/frondose/blob/a97a311082d12ca390f216705b677515a4cd4f32/README.md) remain available for historical context.

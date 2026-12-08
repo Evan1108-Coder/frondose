@@ -69,6 +69,7 @@ import { Form } from "./components/Form.jsx";
 const ConnectionsView = lazy(() => import('./views/AIConnections.jsx').then(module => ({ default: module.AIConnectionsView })));
 const SettingsCenter = lazy(() => import('./views/settings/SettingsCenter.jsx').then(module => ({ default: module.SettingsCenter })));
 const DocsView = lazy(() => import('./views/Docs.jsx').then(module => ({ default: module.DocsView })));
+const FrondoseCliView = lazy(() => import('./views/FrondoseCli.jsx').then(module => ({ default: module.FrondoseCliView })));
 const FeedbackDialog = lazy(() => import('./components/FeedbackDialog.jsx').then(module => ({ default: module.FeedbackDialog })));
 import { FrondoseWordmark, FrondoseSymbol } from "./components/Brand.jsx";
 import { parsePage, pageHash } from "./lib/navigation.js";
@@ -547,6 +548,7 @@ export function App() {
     workspace: null,
     todos: localEdition ? <TodoBoard/> : null,
     'work-plan': localEdition ? <WorkPlan key={workspace.id}/> : null,
+    cli: localEdition ? <Suspense fallback={<p role="status">Opening Frondose CLI…</p>}><FrondoseCliView /></Suspense> : null,
     overview: <Home />,
     focus: <FocusView />,
     starred: <StarredView />,
