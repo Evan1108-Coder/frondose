@@ -47,18 +47,19 @@ jobs:
           set -euo pipefail
           arch="$(node -p 'process.arch')"
           export FRONDOSE_DESKTOP_OUTPUT_DIR=dist-desktop-cli-qa
-          export FRONDOSE_DESKTOP_BUILD_VERSION=0.1.20
+          candidate="$(node -p 'require("./package.json").version')"
+          export FRONDOSE_DESKTOP_BUILD_VERSION="$candidate"
           npm run desktop:dist -- --mac "--$arch"
           node scripts/desktop-smoke.mjs --packaged
           qa="$(mktemp -d)"
           mkdir "$qa/old-mount" "$qa/new-mount" "$qa/old-install" "$qa/new-install"
           trap 'hdiutil detach "$qa/new-mount" >/dev/null 2>&1 || true; hdiutil detach "$qa/old-mount" >/dev/null 2>&1 || true' EXIT
           case "$arch" in
-            arm64) expected=1c86030394733bbee5f26bd4e16405a453656c8366a69d49970bcffd9b2167af; new=Frondose-0.1.20-arm64.dmg ;;
-            x64) expected=b5845dd8a3d0453f36422f6ef8d147b38c80b7cf53ecb53d2d78b00123063720; new=Frondose-0.1.20.dmg ;;
+            arm64) expected=1d1b18707ddd21fca29c3aa98725126bc6eaadce8d547f5cfe0d1b8a968a02a0; new="Frondose-${candidate}-arm64.dmg" ;;
+            x64) expected=5ba2a3244674111bdef4cb9aa19b27228b23c7adf1ca6316d5b3e28f81c217cc; new="Frondose-${candidate}.dmg" ;;
             *) exit 1 ;;
           esac
-          curl --proto '=https' --fail --silent --show-error --output "$qa/public.dmg" "https://frondose.com/downloads/frondose-0.1.19/Frondose-0.1.19-mac-$arch.dmg"
+          curl --proto '=https' --fail --silent --show-error --output "$qa/public.dmg" "https://frondose.com/downloads/frondose-0.1.20/Frondose-0.1.20-mac-$arch.dmg"
           printf '%s  %s\n' "$expected" "$qa/public.dmg" | shasum -a 256 -c
           hdiutil attach -readonly -nobrowse -mountpoint "$qa/old-mount" "$qa/public.dmg"
           hdiutil attach -readonly -nobrowse -mountpoint "$qa/new-mount" "$FRONDOSE_DESKTOP_OUTPUT_DIR/$new"

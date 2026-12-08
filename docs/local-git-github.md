@@ -10,6 +10,8 @@ When setup reaches its final step, a linked directory with a supported GitHub re
 
 Explicit connection checks the installed GitHub CLI with `gh auth status` and a bounded account lookup. Frondose reuses the owner’s existing `gh` login, never reads or stores a token, never starts interactive sign-in automatically, and never treats installation as authentication. Connection to the local repository and GitHub account readiness are distinct: branch work can remain available if `gh` is missing or signed out. Pull-request reads require a working GitHub CLI login.
 
+Frondose disables GitHub CLI telemetry and CLI update notifications for its own repository commands. Your GitHub CLI settings and normal Terminal sessions are unchanged.
+
 Repository consent is scoped to the local owner, workspace, project, canonical root identity/version and canonical GitHub repository. It lives in installation-private `local-git-connections.json`, not portable workspace exports or account credentials. Changed roots/remotes require explicit connection again. No new database schema is introduced.
 
 ## Branches and files
