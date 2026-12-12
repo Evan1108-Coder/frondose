@@ -148,6 +148,20 @@ async function ensureServer() {
 }
 function trusted(event) { if (!ownedServer?.listening || !isTrustedFrame(event, mainWindow, origin)) throw Error('Only the trusted Frondose app can use desktop controls.'); }
 function registerIpc() {
+  let workspaceCliOpening;
+  ipcMain.handle('frondose-desktop:workspace-cli', async (event, payload) => {
+    trusted(event);
+    const operation = payload?.operation;
+    if (!['status', 'install'].includes(operation)) throw Error('Unsupported Frondose CLI operation.');
+    if (smoke || process.env.FRONDOSE_DESKTOP_SMOKE === '1') {
+      if (operation === 'status') return { state: 'unavailable' };
+      throw Error('CLI installation is disabled during smoke checks.');
+    }
+    workspaceCliOpening ??= import(pathToFileURL(join(root,'server/workspace-cli-install.mjs')).href)
+      .then(module => module.createWorkspaceCliInstaller());
+    const cli = await workspaceCliOpening;
+    return operation === 'install' ? cli.install() : cli.status();
+  });
   const workstationTools = createDesktopWorkstationTools({ authorizeWorkspace: async workspaceId => {
     const response = await mainWindow.webContents.session.fetch(origin + '/api/directory-workspace?workspace_id=' + encodeURIComponent(workspaceId), { credentials: 'include', signal: AbortSignal.timeout(5000) });
     const body = await response.json(); if (!response.ok || body.result?.workspaceId !== workspaceId) throw Error('Unlock and select this local workspace first.');

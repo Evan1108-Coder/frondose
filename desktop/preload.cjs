@@ -15,6 +15,10 @@ contextBridge.exposeInMainWorld('frondoseDesktop', Object.freeze({
     text: payload?.text, locale: payload?.locale, appId: payload?.appId, windowId: payload?.windowId, direction: payload?.direction,
   }) }),
   appInfo: () => invoke('app-info'),
+  workspaceCli: Object.freeze({
+    status: () => invoke('workspace-cli', { operation: 'status' }),
+    install: () => invoke('workspace-cli', { operation: 'install' }),
+  }),
   presence: Object.freeze({
     status: () => invoke('presence', { operation: 'status' }),
     set: (key, value) => invoke('presence', { operation: 'set', key, value }),

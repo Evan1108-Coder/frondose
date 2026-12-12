@@ -6,23 +6,47 @@ import {interfaceText} from '../../lib/interface-language.js';
 import { Check, ChevronDown, Copy, ExternalLink, GitBranch, RotateCw } from '../icons.jsx';
 import { ServiceLogo } from '../ServiceLogo.jsx';
 import { localGitApiPath, localGitSetupPrompt, localGithubReadFailure } from '../../lib/local-git.js';
+import { startForegroundRefresh } from '../../lib/foreground-refresh.js';
 import './git-repository.css';
 
 const changedEvent = 'frondose:repository-connected';
 const announce = workspaceId => { window.dispatchEvent(new CustomEvent(changedEvent, { detail: { workspaceId } })); window.dispatchEvent(new CustomEvent('frondose:github-connection-changed', { detail: { workspaceId } })); };
 const expected = state => ({ expected_version: state.version, expected_binding_version: state.bindingVersion });
 
-function useLocalRepository(workspaceId, bindingVersion, enabled = true) {
-  const [state, setState] = useState(null), [error, setError] = useState(null), [loading, setLoading] = useState(false), [revision, setRevision] = useState(0);
+function useLocalRepository(workspaceId, bindingVersion, enabled = true, { watch = false, paused = false } = {}) {
+  const [state, saveState] = useState(null), [error, setError] = useState(null), [loading, setLoading] = useState(false);
+  const controllerRef = useRef(null), authoritative = useRef(0), busy = useRef(false);
+  busy.current = paused;
   const scope = useRef(''); scope.current = `${workspaceId}:${bindingVersion || ''}`;
-  const reload = useCallback(() => setRevision(value => value + 1), []);
+  const setState = useCallback(value => { authoritative.current++; saveState(value); }, []);
+  const reload = useCallback(() => { void controllerRef.current?.refresh({ afterCurrent: true }); }, []);
   useEffect(() => {
-    if (!enabled) { setState(null); setError(null); setLoading(false); return; }
-    const controller = new AbortController(), currentScope = scope.current;
-    setLoading(true); setError(null);
-    apiRequest(localGitApiPath(workspaceId), { signal: controller.signal, timeoutMs: 25_000 }).then(({ result }) => { if (!controller.signal.aborted && scope.current === currentScope) setState(result); }).catch(cause => { if (!controller.signal.aborted && scope.current === currentScope) setError(cause); }).finally(() => { if (!controller.signal.aborted && scope.current === currentScope) setLoading(false); });
-    return () => controller.abort();
-  }, [workspaceId, bindingVersion, enabled, revision]);
+    saveState(null); setError(null); setLoading(false);
+    if (!enabled) return;
+    const currentScope = scope.current;
+    const read = async signal => {
+      if (busy.current) return;
+      const epoch = authoritative.current;
+      const current = () => !signal.aborted && scope.current === currentScope && epoch === authoritative.current && !busy.current;
+      setLoading(true);
+      try {
+        const { result } = await apiRequest(localGitApiPath(workspaceId), { signal, timeoutMs: 25_000 });
+        if (current()) { saveState(result); setError(null); }
+      } catch (cause) {
+        if (current()) setError(cause);
+      } finally { if (scope.current === currentScope) setLoading(false); }
+    };
+    let poll;
+    if (watch) poll = startForegroundRefresh({ read, delayMs: 10_000 });
+    else {
+      const controller = new AbortController();
+      const refresh = () => read(controller.signal);
+      void refresh();
+      poll = { refresh, stop: () => controller.abort() };
+    }
+    controllerRef.current = poll;
+    return () => { poll.stop(); if (controllerRef.current === poll) controllerRef.current = null; };
+  }, [workspaceId, bindingVersion, enabled, watch]);
   useEffect(() => {
     const change = event => { if (event.detail?.workspaceId === workspaceId) reload(); };
     window.addEventListener(changedEvent, change); return () => window.removeEventListener(changedEvent, change);
@@ -71,14 +95,14 @@ export function SetupGuide({ state }) {
 export function GitRepositoryBar({ workspaceId, binding, onChooseDirectory, beforeBranchChange, onBranchChanged }) {
   const language=useInterfaceLanguage(),t=copy=>interfaceText(copy,language);
   const { notify } = useApp();
-  const repository = useLocalRepository(workspaceId, binding?.version, Boolean(binding));
-  const { state, setState, error, setError, loading, reload, scope } = repository;
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [selected, setSelected] = useState(''), [pulls, setPulls] = useState(null), [account, setAccount] = useState(null);
+  const repository = useLocalRepository(workspaceId, binding?.version, Boolean(binding), { watch: true, paused: busy });
+  const { state, setState, error, setError, loading, reload, scope } = repository;
   const [workTab, setWorkTab] = useState('issues'), [issueResults, setIssueResults] = useState(null), [issueQuery, setIssueQuery] = useState(''), [issueState, setIssueState] = useState('open'), [assignedToMe, setAssignedToMe] = useState(false), [sourceError, setSourceError] = useState(null);
   const request = useRef(null);
   const workTabsId = useId();
-  useEffect(() => { setOpen(false); setBusy(false); setPulls(null); setIssueResults(null); setSourceError(null); setIssueQuery(''); setIssueState('open'); setAssignedToMe(false); setWorkTab('issues'); setAccount(null); setState(null); return () => request.current?.abort(); }, [workspaceId, binding?.version, setState]);
-  useEffect(() => setSelected(state?.branch || ''), [state?.version, state?.branch]);
+  useEffect(() => { setOpen(false); setBusy(false); setPulls(null); setIssueResults(null); setSourceError(null); setIssueQuery(''); setIssueState('open'); setAssignedToMe(false); setWorkTab('issues'); setAccount(null); return () => request.current?.abort(); }, [workspaceId, binding?.version]);
+  useEffect(() => setSelected(state?.branch || ''), [workspaceId, binding?.version, state?.branch]);
   const mutate = async (action, fields = {}) => {
     if (busy || !state) return;
     const controller = new AbortController(), currentScope = scope.current; request.current = controller;
@@ -126,7 +150,7 @@ export function GitRepositoryBar({ workspaceId, binding, onChooseDirectory, befo
   useEffect(() => { const receive = event => { if (event.detail?.workspaceId === workspaceId) show(); }; window.addEventListener('frondose:show-repository', receive); return () => window.removeEventListener('frondose:show-repository', receive); }, [workspaceId, binding?.version]);
   const label = state?.connected ? state.branch || t('Detached HEAD') : t('Connect to GitHub');
   return <>
-    <button type="button" className="workspace-git-button" disabled={busy} onClick={show} title={state?.connected ? `${state.github?.slug} · ${state.dirty ? 'Uncommitted changes' : 'Clean working tree'}` : 'Connect this workspace directory to GitHub'} aria-label={state?.connected ? `Repository branch: ${label}` : 'Connect to GitHub'}>
+    <button type="button" className="workspace-git-button" disabled={busy} onClick={show} title={state?.connected ? `${state.github?.slug} · ${error ? 'Last known repository status — refresh unavailable' : state.dirty ? 'Uncommitted changes' : 'Clean working tree'}` : 'Connect this workspace directory to GitHub'} aria-label={state?.connected ? `Repository branch: ${label}` : 'Connect to GitHub'}>
       {state?.connected ? <GitBranch /> : <ServiceLogo name="github" />}<span>{busy ? 'Updating…' : label}</span>{state?.connected && state.dirty ? <i className="workspace-git-dirty" aria-label="Uncommitted changes" /> : null}{state?.connected ? <ChevronDown /> : null}
     </button>
     {open ? <Dialog title={state?.connected ? 'Repository' : 'Connect to GitHub'} onClose={() => setOpen(false)} closeDisabled={busy} className="git-repository-dialog">

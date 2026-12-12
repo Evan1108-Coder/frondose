@@ -6,13 +6,20 @@ export function normalizeCodexQuota(result,now=Date.now()){
  const multi=result?.rateLimitsByLimitId;
  const raw=multi&&typeof multi==='object'&&!Array.isArray(multi)&&Object.hasOwn(multi,'codex')?multi.codex:(!result?.rateLimits?.limitId||result.rateLimits.limitId==='codex')?result?.rateLimits:null;
  const windows=[];
- for(const key of['primary','secondary']){const value=raw?.[key];if(!value||typeof value.usedPercent!=='number'||!Number.isFinite(value.usedPercent)||typeof value.windowDurationMins!=='number'||!Number.isFinite(value.windowDurationMins)||value.windowDurationMins<=0||value.windowDurationMins>525600)continue;
-  const minutes=Math.abs(value.windowDurationMins-300)<=1?300:Math.abs(value.windowDurationMins-10080)<=1?10080:value.windowDurationMins;
+ for(const key of['primary','secondary']){const value=raw?.[key];if(!value||typeof value.usedPercent!=='number'||!Number.isFinite(value.usedPercent))continue;
+  // Native app-server makes the duration nullable independently of the real
+  // percentage. Show it without guessing a 5-hour or weekly window.
+  const duration=value.windowDurationMins;
+  const minutes=typeof duration!=='number'||!Number.isFinite(duration)||duration<=0||duration>525600?null:Math.abs(duration-300)<=1?300:Math.abs(duration-10080)<=1?10080:duration;
   const reset=typeof value.resetsAt==='number'&&Number.isFinite(value.resetsAt)&&value.resetsAt>0&&value.resetsAt<8640000000000?value.resetsAt*1000:null;
-  windows.push({id:key,usedPercent:Math.min(100,Math.max(0,value.usedPercent)),minutes,label:quotaWindowLabel(minutes),resetsAt:reset,expired:reset!==null&&reset<=now});
+  windows.push({id:key,usedPercent:Math.min(100,Math.max(0,value.usedPercent)),minutes,label:minutes===null?(key==='primary'?'Primary':'Secondary'):quotaWindowLabel(minutes),resetsAt:reset,expired:reset!==null&&reset<=now});
  }
- windows.sort((a,b)=>a.minutes-b.minutes);
- return {provider:'codex',status:windows.length?'ready':'unavailable',windows,updatedAt:now,message:windows.length?null:'Codex did not return subscription quota windows for this account.'};
+ windows.sort((a,b)=>(a.minutes??Infinity)-(b.minutes??Infinity));
+ return {provider:'codex',status:windows.length?'ready':'unavailable',windows,updatedAt:now,code:windows.length?null:'not_reported',message:windows.length?null:'Codex did not return subscription quota windows for this account.'};
+}
+
+export function updateQuotaExpiry(snapshot, now=Date.now()) {
+ return {...snapshot,windows:snapshot.windows.map(window=>({...window,expired:window.resetsAt!==null&&window.resetsAt<=now}))};
 }
 
 // Keep the protocol's usedPercent canonical; convert only for presentation.

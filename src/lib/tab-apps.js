@@ -24,6 +24,11 @@ export function existingTabApp(tabs, appId) {
   return null;
 }
 export function repositorySourceKey(state) { return JSON.stringify([state.workspaceId, state.bindingVersion, state.github?.slug, state.connectionVersion, state.head, state.branch]); }
+export function repositoryConnectionKey(state) {
+  return state?.connected && state.workspaceId && state.bindingVersion && state.github?.slug && state.connectionVersion
+    ? JSON.stringify([state.workspaceId, state.bindingVersion, state.github.slug, state.connectionVersion])
+    : null;
+}
 export function repositoryCheckSummary(checks) {
   if (!checks?.total) return 'No checks reported';
   if (checks.failed) return `${checks.failed} failed · ${checks.total} checks`;

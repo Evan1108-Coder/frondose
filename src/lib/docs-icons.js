@@ -1,4 +1,5 @@
 import {
+  ChevronUp,
   Import, ShieldKeyhole, ShieldPlus, ClipboardClock, ClipboardType, Languages, FolderCheck, Trash2, SpellCheck2, GitPullRequestArrow, Command,
   FileClock, CircleFadingArrowUp, PanelsRightBottom, ArrowDownToLine, CircleArrowDown, ListEnd, BadgePlus, Download,
   GalleryVerticalEnd, BrainCircuit, MousePointerClick, AudioLines, TabletSmartphone, Container, GitCompare, FileScan,
@@ -17,6 +18,7 @@ import { DOC_AI_ARTICLE_ICONS } from './docs-ai-icons.js';
 export const DOC_ARTICLE_ICONS = Object.freeze({
   'frondose-app-cli': {iconName:'SquareCode',iconNode:SquareCode},
   'public-mac-update-notices':{iconName:'Download',iconNode:Download},
+  'workspace-refresh-and-cli-setup':{iconName:'ChevronUp',iconNode:ChevronUp},
   'github-private-repository-reads':{iconName:'GitPullRequestArrow',iconNode:GitPullRequestArrow},
   'desktop-workspace-cli':{iconName:'Command',iconNode:Command},
   'work-plan-and-first-run':{iconName:'Rows3',iconNode:Rows3},
