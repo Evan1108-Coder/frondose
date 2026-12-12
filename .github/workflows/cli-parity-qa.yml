@@ -36,7 +36,7 @@ jobs:
       - name: Command option variants and rejection paths
         run: node --test tests/frondose-cli-variations.test.mjs
       - name: CLI tab navigation and field catalog
-        run: node --test tests/help-sidebar-mobile.test.mjs tests/field-inventory.test.mjs
+        run: node --test tests/help-sidebar-mobile.test.mjs tests/field-inventory.test.mjs tests/foreground-refresh.test.mjs tests/workspace-cli-install.test.mjs tests/codex-quota.test.mjs tests/workspace-tabs.test.mjs
       - name: Build the in-app CLI tab
         run: npm run build
       - name: Build and install actual Mac DMGs
@@ -55,11 +55,11 @@ jobs:
           mkdir "$qa/old-mount" "$qa/new-mount" "$qa/old-install" "$qa/new-install"
           trap 'hdiutil detach "$qa/new-mount" >/dev/null 2>&1 || true; hdiutil detach "$qa/old-mount" >/dev/null 2>&1 || true' EXIT
           case "$arch" in
-            arm64) expected=1d1b18707ddd21fca29c3aa98725126bc6eaadce8d547f5cfe0d1b8a968a02a0; new="Frondose-${candidate}-arm64.dmg" ;;
-            x64) expected=5ba2a3244674111bdef4cb9aa19b27228b23c7adf1ca6316d5b3e28f81c217cc; new="Frondose-${candidate}.dmg" ;;
+            arm64) expected=7e5bab80aba3b74e7ccdc5fac8f7a20b088bcabf36a579b234ead81bf72cd3f6; new="Frondose-${candidate}-arm64.dmg" ;;
+            x64) expected=f000802a80c04643dc1eb1ae1e1f36793167b25e01f39fc90f62aa291a173662; new="Frondose-${candidate}.dmg" ;;
             *) exit 1 ;;
           esac
-          curl --proto '=https' --fail --silent --show-error --output "$qa/public.dmg" "https://frondose.com/downloads/frondose-0.1.20/Frondose-0.1.20-mac-$arch.dmg"
+          curl --proto '=https' --fail --silent --show-error --output "$qa/public.dmg" "https://frondose.com/downloads/frondose-0.1.21/Frondose-0.1.21-mac-$arch.dmg"
           printf '%s  %s\n' "$expected" "$qa/public.dmg" | shasum -a 256 -c
           hdiutil attach -readonly -nobrowse -mountpoint "$qa/old-mount" "$qa/public.dmg"
           hdiutil attach -readonly -nobrowse -mountpoint "$qa/new-mount" "$FRONDOSE_DESKTOP_OUTPUT_DIR/$new"

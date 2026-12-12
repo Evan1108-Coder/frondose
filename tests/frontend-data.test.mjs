@@ -21,6 +21,36 @@ const initialData = () => ({
 });
 const response = (result, bootstrap) => ({ result, bootstrap, source: "server" });
 
+test("returning to the workspace checks CLI changes before the normal polling interval", async t => {
+  const win = new EventTarget(), doc = new EventTarget();
+  doc.hidden = true;
+  for (const [key, target] of [["window", win], ["document", doc]]) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value: target });
+    t.after(() => { if (previous) Object.defineProperty(globalThis, key, previous); else delete globalThis[key]; });
+  }
+  const data = { ...initialData(), meta: { product: { edition: "local" } } };
+  const calls = [];
+  const refreshed = deferred();
+  win.addEventListener('frondose:external-work-plan-changed', () => refreshed.resolve());
+  const store = createFrondoseStore({
+    bootstrap: async () => response(data),
+    cliSync: async () => { calls.push('cursor'); return response({ instance: 'host', revision: 1 }); },
+    events: async () => { calls.push('events'); return response({}, { ...data, tasks: [{ ...data.tasks[0], title: 'Updated through CLI' }] }); },
+  });
+  await store.actions.refresh();
+  const unsubscribe = store.subscribe(() => {});
+  t.after(unsubscribe);
+  win.dispatchEvent(new Event('focus'));
+  assert.deepEqual(calls, []);
+  doc.hidden = false;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  win.dispatchEvent(new Event('focus'));
+  await refreshed.promise;
+  assert.deepEqual(calls, ['cursor', 'events']);
+  assert.equal(store.getSnapshot().data.tasks[0].title, 'Updated through CLI');
+});
+
 test("local quick edits send their visible revision and long-lived editors keep the draft revision", async () => {
   const data=initialData(), version='2026-12-06T01:00:00.000Z';
   data.meta.product={edition:'local'};

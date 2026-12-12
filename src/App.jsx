@@ -17,6 +17,7 @@ import { rememberWorkspaceReturnPage, workspaceSettingsReturnPage } from './lib/
 import { requestWorkspaceNavigation } from './lib/workspace-navigation.js';
 import { requestWorkspaceTool } from './lib/workspace-tool-intent.js';
 import { isLocalProduct } from './lib/local-product.js';
+import { WORKSPACE_CLI_DOCS, useWorkspaceCliSetup } from './lib/use-workspace-cli-setup.js';
 import { isWorkspaceStandalonePage } from './lib/workspace-screens.js';
 import { isRetiredLocalPage, isLocalCreationAllowed } from './lib/local-navigation.js';
 import { HistoricalConversations } from './components/workspace/HistoricalConversations.jsx';
@@ -146,7 +147,14 @@ export function App() {
   const rawData = useFrondoseData(),
     status = useFrondoseStatus();
   const localEdition = isLocalProduct(rawData);
-  const localPage = useCallback(target => localEdition && isRetiredLocalPage(target) ? parsePage('#/workspace') : target, [localEdition]);
+  const workspaceCliSetup = useWorkspaceCliSetup(localEdition);
+  const cliInstalled = workspaceCliSetup.installed;
+  const localPage = useCallback(target => {
+    if (!localEdition) return target;
+    if (isRetiredLocalPage(target)) return parsePage('#/workspace');
+    if (cliInstalled && target.view === 'cli') return parsePage(pageHash('docs', WORKSPACE_CLI_DOCS));
+    return target;
+  }, [localEdition, cliInstalled]);
   useEffect(() => { document.documentElement.dataset.productEdition = rawData?.meta?.product?.edition || 'compatible'; }, [rawData?.meta?.product?.edition]);
   const [page, setPage] = useState(readPage);
   const [workspaceDestination,setWorkspaceDestination]=useState(null);
@@ -516,6 +524,7 @@ export function App() {
     data,
     rawData,
     workspace,
+    workspaceCliSetup,
     setWorkspace,
     page,
     navigate,

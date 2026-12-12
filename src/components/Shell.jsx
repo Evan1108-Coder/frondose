@@ -49,8 +49,8 @@ const ProjectFolder = lazy(()=>import('./workspace/ProjectFolder.jsx').then(modu
 const FileCommentsSidebar = lazy(() => import('./workspace/WorkspaceComments.jsx').then(module => ({ default: module.FileCommentsSidebar })));
 const NAV_ICONS = { cli:Terminal,todos:ListTodo,'work-plan':Workflow, comments: MessageSquareText, workspace: PanelsTopLeft, docs: BookOpen, 'rumbo-agent': FrondoseAgentNavIcon, starred: Pin, skills: ScrollText, workflows: Workflow, overview: House, focus: Focus, inbox: Inbox, updates: MessageSquareText, teams: Users, projects: FolderKanban, tasks: Route, chats: MessageCircle, work: Play, memory: BookOpen, agents: Bot, connections: Plug, settings: Settings, workbench: Terminal, operations: Workflow, library: LibraryBig, documents: NotebookPen, views: PanelsTopLeft };
 export const NAV = NAV_ITEMS.map(item => ({ ...item, icon: NAV_ICONS[item.id] }));
-export function navigationForProduct(data) {
-  return isLocalProduct(data) ? [...LOCAL_PRIMARY_NAV, ...NAV.filter(item => isLocalNavigationItemAllowed(item) && !LOCAL_PRIMARY_NAV.some(primary => primary.id === item.id))].map(item => ({ ...item, icon: item.icon ?? NAV_ICONS[item.id] })) : NAV.filter(item => !['comments','todos'].includes(item.id));
+export function navigationForProduct(data, cliInstalled = false) {
+  return isLocalProduct(data) ? [...LOCAL_PRIMARY_NAV, ...NAV.filter(item => isLocalNavigationItemAllowed(item) && !LOCAL_PRIMARY_NAV.some(primary => primary.id === item.id))].filter(item => !cliInstalled || item.id !== 'cli').map(item => ({ ...item, icon: item.icon ?? NAV_ICONS[item.id] })) : NAV.filter(item => !['comments','todos'].includes(item.id));
 }
 const MORE_DESTINATIONS = [
   ['Work', 'focus', 'updates', 'tasks', 'work', 'workbench', 'workflows', 'operations'],
@@ -72,7 +72,7 @@ export function Sidebar({
   const {
     data,
     rawData,
-    workspace,
+    workspace, workspaceCliSetup,
     setWorkspace,
     page: routePage,
     navigate,
@@ -82,7 +82,7 @@ export function Sidebar({
   } = useApp();
   const local = isLocalProduct(data);
   const page=local&&workspaceDestination?workspaceDestination:routePage;
-  const navigationItems = navigationForProduct(data);
+  const navigationItems = navigationForProduct(data, workspaceCliSetup?.installed);
   const [commentRootVersion, setCommentRootVersion] = useState(null);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const { colorsFor } = useIconColors();
@@ -336,7 +336,7 @@ export function Sidebar({
         </div>
         </div>
         <nav aria-label="Main navigation">
-          {local ? <div className="nav-group main-nav local-primary-navigation">{LOCAL_PRIMARY_NAV.filter(item=>item.id!=='projects').map(item => { const Icon = NAV_ICONS[item.id]; return <ColorableNavItem key={item.id} colorId={`main:${item.id}`} compact={collapsed && !isMobile} icon={Icon} label={t(item.label)} className={page.view === item.id ? 'active' : ''} aria-current={page.view === item.id ? 'page' : undefined} draggable onDragStart={event => beginContextDrag(event.dataTransfer, workspace.id, item.id === 'workspace' ? { kind: 'workspace' } : { kind: 'page', view: item.id })} onDragEnd={endWorkspaceContextDrag} onClick={() => go(item.id)} />; })}<ColorableNavItem compact={collapsed&&!isMobile} icon={RotateCw} colorId="main:automations" label={t("Automations")} className={page.view==='automations'?'active':''} aria-current={page.view==='automations'?'page':undefined} data-workspace-automations="true" onClick={()=>requestWorkspaceTool(workspace.id,'automations',{},()=>go('workspace'))}/></div> : null}
+          {local ? <div className="nav-group main-nav local-primary-navigation">{LOCAL_PRIMARY_NAV.filter(item=>item.id!=='projects' && (item.id!=='cli' || !workspaceCliSetup?.installed)).map(item => { const Icon = NAV_ICONS[item.id]; return <ColorableNavItem key={item.id} colorId={`main:${item.id}`} compact={collapsed && !isMobile} icon={Icon} label={t(item.label)} className={page.view === item.id ? 'active' : ''} aria-current={page.view === item.id ? 'page' : undefined} draggable onDragStart={event => beginContextDrag(event.dataTransfer, workspace.id, item.id === 'workspace' ? { kind: 'workspace' } : { kind: 'page', view: item.id })} onDragEnd={endWorkspaceContextDrag} onClick={() => go(item.id)} />; })}<ColorableNavItem compact={collapsed&&!isMobile} icon={RotateCw} colorId="main:automations" label={t("Automations")} className={page.view==='automations'?'active':''} aria-current={page.view==='automations'?'page':undefined} data-workspace-automations="true" onClick={()=>requestWorkspaceTool(workspace.id,'automations',{},()=>go('workspace'))}/></div> : null}
           {local?<Suspense fallback={null}><ProjectFolder compact={collapsed&&!isMobile} onCreate={()=>create('project')} onSelect={project=>{if(project.workspace_id===workspace.id)go('projects',project.id);}}/></Suspense>:null}
           <SidebarLayout organization={organization} hiddenRootKeys={hiddenRootKeys} arrange={arrange} renderTab={navItem} updateOrganization={updateOrganization} customizeSidebar={customizeSidebar} renderEntity={({ view, id }) => {
             if (local && isRetiredLocalPage(view)) return null;
@@ -445,7 +445,8 @@ export function Sidebar({
 }
 
 export function CommandPalette({ onClose }) {
-  const { data, workspace, navigate, edit, startSession, customizeSidebar, showShortcuts, organization, experience } = useApp();
+  const { data, workspace, navigate, edit, startSession, customizeSidebar, showShortcuts, organization, experience, workspaceCliSetup } = useApp();
+  const cliInstalled = workspaceCliSetup?.installed;
   const language = useInterfaceLanguage();
   const todoSearch=useTodos(workspace.id,null,false,isLocalProduct(data));
   const local = isLocalProduct(data);
@@ -467,11 +468,11 @@ export function CommandPalette({ onClose }) {
       const versions = new Map((data.output_versions ?? []).map(row => [`${row.output_id}:${row.number}`, row]));
       return [
       ...organization.favorites.map(reference => resolveFavorite(data, reference)).filter(Boolean).map(item => ({ id: `favorite-${favoriteKey(item)}`, type: "Favorite", title: item.title, subtitle: NAV.find(entry => entry.id === item.view)?.label, icon: Pin, run: () => navigate(item.view, item.id) })),
-      ...(experience?.recent ?? []).filter(ref => !local || !isRetiredLocalPage(parsePage(ref.hash))).slice(0, 6).flatMap(ref => { const page = parsePage(ref.hash), title = describePage(data, page); return title ? [{ id: `recent-${ref.hash}`, type: 'Recent', title, subtitle: navigationForProduct(data).find(item => item.id === page.view)?.label, icon: NAV_ICONS[page.view] || House, run: () => navigate(page.view, page.id, page) }] : []; }),
+      ...(experience?.recent ?? []).filter(ref => !local || !isRetiredLocalPage(parsePage(ref.hash)) && (!cliInstalled || parsePage(ref.hash).view !== 'cli')).slice(0, 6).flatMap(ref => { const page = parsePage(ref.hash), title = describePage(data, page); return title ? [{ id: `recent-${ref.hash}`, type: 'Recent', title, subtitle: navigationForProduct(data,cliInstalled).find(item => item.id === page.view)?.label, icon: NAV_ICONS[page.view] || House, run: () => navigate(page.view, page.id, page) }] : []; }),
       { id: "customize-sidebar", type: "Action", title: "Customize sidebar", subtitle: "Visibility, order, spacing and badges", icon: PanelLeft, run: customizeSidebar },
       ...(!local ? [{ id: "start-session", type: "Action", title: "Start session", subtitle: "Choose an agent and review access before running", icon: Play, run: () => startSession() }] : []),
       { id: "keyboard-help", type: "Action", title: "Keyboard shortcuts", subtitle: "Find shortcuts or turn off letter keys", icon: Keyboard, run: showShortcuts },
-      ...navigationForProduct(data).map((item) => ({
+      ...navigationForProduct(data, cliInstalled).map((item) => ({
         ...item,
         type: "Navigate",
         title: item.label,
@@ -536,7 +537,7 @@ export function CommandPalette({ onClose }) {
       ...featureItems(data, 'saved_view').map(item => ({ id: item.id, type: 'View', title: item.name, subtitle: 'Saved route filters', icon: Compass, run: () => navigate('views', item.id) })),
       ...(data.messages ?? []).filter(item => chats.has(item.chat_id)).map(item => ({ id: item.id, type: 'Message', title: chats.get(item.chat_id).title, subtitle: `${item.sender_name || 'Message'} · ${item.content}`, searchText: item.content, searchOnly: true, icon: MessageCircle, run: () => navigate('chats', item.chat_id, { messageId: item.id }) })),
     ].map(item => { const entity = entities.get(item.id); const projectId = item.type === 'Project' ? item.id : entity?.project_id || chats.get(entity?.chat_id)?.project_id; return { ...item, id: `${item.type}:${item.id}`, projectName: projects.get(projectId)?.name || '', status: entity?.state || entity?.status || '' }; }); },
-    [data, local, navigate, edit, startSession, customizeSidebar, showShortcuts, organization.favorites, experience?.recent, docArticles, todoSearch.items, language],
+    [data, local, navigate, edit, startSession, customizeSidebar, showShortcuts, organization.favorites, experience?.recent, docArticles, todoSearch.items, language, cliInstalled],
   );
   const results = searchCatalog(catalog, query);
   function execute(item) {

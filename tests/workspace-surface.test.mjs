@@ -16,12 +16,12 @@ const bundle = buildSync({ stdin: { contents: `export {WorkspaceSurface} from '.
 const module = { exports: {} };
 new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(module, module.exports, require);
 const { WorkspaceSurface, AppContext } = module.exports;
-function render(state, unavailableStorage = false) {
+function render(state, unavailableStorage = false, cliInstalled = false) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const values = new Map(state ? [[workspaceTabStorageKey('ws'), JSON.stringify(state)]] : []);
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: key => { if (unavailableStorage) throw Error('Storage unavailable'); return values.get(key) || null; }, setItem() {} } });
   try {
-    return renderToStaticMarkup(React.createElement(AppContext.Provider, { value: { workspace: { id: 'ws', name: 'Fixture' }, data: { agents: [], connections: [], projects: [], workspace_items: [], settings: {} }, navigate() {}, notify() {} } }, React.createElement(WorkspaceSurface, { page: { view: 'overview' }, onActivatePage() {} }, React.createElement('div', null, 'Fixture app page'))));
+    return renderToStaticMarkup(React.createElement(AppContext.Provider, { value: { workspace: { id: 'ws', name: 'Fixture' }, data: { agents: [], connections: [], projects: [], workspace_items: [], settings: {} }, navigate() {}, notify() {}, workspaceCliSetup: {installed: cliInstalled} } }, React.createElement(WorkspaceSurface, { page: { view: 'overview' }, onActivatePage() {} }, React.createElement('div', null, 'Fixture app page'))));
   } finally { if (previous) Object.defineProperty(globalThis, 'localStorage', previous); else delete globalThis.localStorage; }
 }
 function single(tab) { return { version: 1, tabs: [tab], activeTabId: tab.id, recentlyClosed: [] }; }
@@ -42,6 +42,14 @@ test('new tab chooser enables home-folder terminals while Markdown still needs a
   assert.match(html, /<button disabled=""[^]*?<strong>Markdown file<\/strong>/);
   assert.match(html, /Choose workspace directory/); assert.doesNotMatch(html, /Open an installed CLI|No local CLIs detected/);
   assert.doesNotMatch(html, /New conversation|OAuth account|Start with a purpose/);
+});
+test('new tab offers CLI setup only before installation while leaving Terminal and Docs available', () => {
+  const state = single(newWorkspaceTab());
+  assert.match(render(state), /<strong>Frondose CLI setup<\/strong>/);
+  const installed = render(state, false, true);
+  assert.doesNotMatch(installed, /Frondose CLI setup/);
+  assert.match(installed, /<strong>Terminal<\/strong>/);
+  assert.match(installed, />Docs<\/button>/);
 });
 test('unavailable browser storage falls back to usable workspace navigation', () => {
   const html = render(null, true);

@@ -1,5 +1,6 @@
 /** Every entry must link to an authored in-app Docs article. Newest first. */
 export const PRODUCT_UPDATES = Object.freeze([
+  Object.freeze({id:'workspace-refresh-and-cli-setup',title:'Easier CLI setup and fresher workspace status',date:'2026-12-12',articleId:'workspace-refresh-and-cli-setup',appVersion:'0.1.22'}),
   Object.freeze({id:'github-private-repository-reads',title:'GitHub checks leave your checkout untouched',date:'2026-12-08',articleId:'github-private-repository-reads',appVersion:'0.1.21'}),
   Object.freeze({id:'desktop-workspace-cli',title:'Control your workspace from the Frondose CLI',date:'2026-12-08',articleId:'desktop-workspace-cli',appVersion:'0.1.20'}),
   Object.freeze({id:'public-mac-update-notices',title:'Know when a Mac update is ready',date:'2026-12-01',articleId:'public-mac-update-notices',appVersion:'0.1.19'}),

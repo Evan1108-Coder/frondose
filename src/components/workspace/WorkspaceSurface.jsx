@@ -50,7 +50,7 @@ const SessionHistorySearch = lazy(() => import('./SessionHistorySearch.jsx').the
 const GitRepositoryBar = lazy(() => import('./GitRepositoryBar.jsx').then(m => ({ default: m.GitRepositoryBar })));
 const kindIcons = { app: ListChecks, automations:RotateCcw, 'release-notes': BookOpen, terminal: Terminal, 'agent-session': Bot, browser: Globe, editor: FileText, 'editor-home': FileText, repository: ListChecks, 'source-control': ListChecks, worktrees: Folder, 'repository-tasks': ListChecks, 'workstation-tool': LayoutGrid, 'web-app': Globe, 'new-tab': Plus, group: LayoutGrid };
 const terminalScope=(workspaceId,view,binding)=>view.terminalHost==='workspace'?{workspaceId,projectId:null,host:'workspace'}:{workspaceId,projectId:view.projectId||binding?.projectId};
-const labels = { todos:'To Do List','work-plan':'Work Plan', teams:'Areas', projects:'Projects', tasks:'Routes', work:'Runs', library:'Outputs', documents:'Documents', updates:'Updates', views:'Saved views', memory:'Memory', starred:'Starred' };
+const labels = { cli:'Frondose CLI', todos:'To Do List','work-plan':'Work Plan', teams:'Areas', projects:'Projects', tasks:'Routes', work:'Runs', library:'Outputs', documents:'Documents', updates:'Updates', views:'Saved views', memory:'Memory', starred:'Starred' };
 const readLocal = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
 const writeLocal = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
 const fallback = <div className="workspace-opening" role="status">Opening…</div>;
@@ -59,7 +59,7 @@ const identity = tab => JSON.stringify(workspaceTabViews(tab).map(v => [v.id,v.e
 import { updateChecklist } from '../../lib/onboarding-checklist.js';
 
 export function WorkspaceSurface({ page, onActivatePage, onActiveTab, onWorkspaceDestination, renderPage, children }) {
-  const { workspace, data, navigate, notify, edit } = useApp();
+  const { workspace, data, navigate, notify, edit, workspaceCliSetup } = useApp();
   const language=useInterfaceLanguage(),tabLabel=tab=>workspaceTabDisplayLabel(tab,language);
   const [state,setState] = useState(() => readLocalWorkspaceTabs(localStorage,workspace.id,page));
   const [pointerView,setPointerView]=useState(null);
@@ -101,6 +101,17 @@ export function WorkspaceSurface({ page, onActivatePage, onActiveTab, onWorkspac
   const tabSize=data.settings?.appearance?.workspaceTabSize==='comfortable'?'comfortable':'compact';
   useWorkspaceTabMotion({row:tabRow,strip:tabStrip,marker:tabMarker,pane:tabPane,tabs:state.tabs,active:activeTab,size:`${tabSize}:${state.orientation}`});
   const update=useCallback(action=>{const next=workspaceTabsReducer(stateRef.current,action);stateRef.current=next;setState(next);return next;},[]);
+  const cliInstalled = workspaceCliSetup?.installed;
+  useEffect(() => {
+    if (!cliInstalled) return;
+    const prior = stateRef.current;
+    const selected = activeWorkspaceView(prior.tabs.find(tab => tab.id === prior.activeTabId));
+    const next = update({ type: 'retire-cli-setup' });
+    if (next !== prior && (selected?.page?.view === 'cli' || page.view === 'cli')) {
+      const nextView = activeWorkspaceView(next.tabs.find(tab => tab.id === next.activeTabId));
+      onActivatePage(nextView?.contentType === 'app' ? nextView.page : { view: 'workspace' });
+    }
+  }, [cliInstalled, onActivatePage, page.view, update]);
   const collapseExplorer=useCallback(()=>{setExplorerOpen(false);filesToggle.current?.focus();},[]);
   useEffect(()=>()=>closeLookup.current?.abort(),[]);
   const restored=useRef(false);
@@ -199,7 +210,7 @@ export function WorkspaceSurface({ page, onActivatePage, onActiveTab, onWorkspac
     if(v.contentType==='editor-home')return <EditorHome workspaceId={workspace.id} binding={directory?.binding} onDirectory={()=>setBindOpen(true)} onOpenFile={file=>showContent('editor',{path:typeof file==='string'?file:file.path,label:(typeof file==='string'?file:file.path).split('/').at(-1)})} onMarkdown={()=>showContent('editor',{label:'Untitled.md',path:'Untitled.md',draft:true})}/>;
     if(v.contentType==='workstation-tool')return <WorkstationTool key={v.entityId} workspaceId={workspace.id} binding={directory?.binding} view={v} onChoose={showContent} beforeAction={action=>guard(action,true)}/>;
     if(v.contentType==='web-app')return <section className="workspace-opening"><h1>Apps has been retired</h1><p>This saved tab was retained, but its embedded app will not start. Your files and remote services were not deleted.</p></section>;
-    if(v.contentType==='new-tab')return <NewTabPage rootReady={directory?.ready} onChoose={showContent} onDirectory={()=>setBindOpen(true)} onPage={navigate} onHistory={()=>setHistoryOpen(true)}/>;
+    if(v.contentType==='new-tab')return <NewTabPage rootReady={directory?.ready} showCliSetup={!cliInstalled} onChoose={showContent} onDirectory={()=>setBindOpen(true)} onPage={navigate} onHistory={()=>setHistoryOpen(true)}/>;
     if(v.contentType==='editor')return rootChanged&&!drafts.current.get(v.entityId)?.loaded?<div className="workspace-opening">This file belongs to a previous workspace directory. Open it again from Files.</div>:<><p hidden={!rootChanged} className="directory-error" role={rootChanged?'alert':undefined}>The workspace directory changed. This draft is retained for copying or discarding; it cannot be saved to the new directory.</p><DirectoryFileEditor key={`${v.entityId}:${revision}`} ref={editor=>{if(editor)editorRefs.current.set(v.entityId,editor);else editorRefs.current.delete(v.entityId);if(activeRef.current.entityId===v.entityId)fileEditor.current=editor;}} workspaceId={workspace.id} tab={v} drafts={drafts.current} onDirtyChange={()=>setDirtyEpoch(n=>n+1)} onDraftChange={()=>setDirtyEpoch(n=>n+1)} onSaved={saved=>update({type:'saved',id:v.id,path:saved.path})}/></>;
     if(['terminal','agent-session'].includes(v.contentType))return scope.projectId||scope.host==='workspace'?<TerminalWorkspace reviewRequest={cliReviewRequest?.entityId===v.entityId?cliReviewRequest:null} onReviewConsumed={()=>setCliReviewRequest(null)} onActivateView={()=>{const owner=stateRef.current.tabs.find(t=>workspaceTabViews(t).some(leaf=>leaf.entityId===v.entityId));if(owner)selectView(owner,v);}} key={`${v.entityId}:${revision}`} scope={scope} sessionId={v.entityId} initialTerminalId={attachedTerminals.current.get(v.entityId)||null} active={true} launchRequestId={launchRequests.current.get(v.entityId)} onLaunchRequestConsumed={id=>{if(launchRequests.current.get(v.entityId)===id){launchRequests.current.delete(v.entityId);historyLaunches.current.delete(v.entityId);}}} launchChoice={v.providerId?{providerId:v.providerId,label:v.label,agentId:v.agentId,resume:v.resume===true,...(historyLaunches.current.has(v.entityId)?{historyResultId:historyLaunches.current.get(v.entityId)}:{})}:undefined}/>:<div className="workspace-opening"><p>Choose this workspace's directory before opening a terminal.</p><Button onClick={()=>setBindOpen(true)}>Choose directory</Button></div>;
     if(v.contentType==='browser')return <BrowserWorkspace key={`${v.entityId}:${revision}`} workspaceId={workspace.id} tabId={v.entityId} initialUrl={initialPages.current.get(v.entityId)} onFocus={()=>{if(activeRef.current.id!==v.id)selectView(stateRef.current.tabs.find(t=>t.id===stateRef.current.activeTabId),v);}} onTitleChange={label=>update({type:'label',id:v.id,label})}/>;
@@ -229,8 +240,9 @@ export function WorkspaceSurface({ page, onActivatePage, onActiveTab, onWorkspac
   </div>;
 }
 
-function NewTabPage({rootReady,onChoose,onDirectory,onPage,onHistory}) {
+function NewTabPage({rootReady,showCliSetup,onChoose,onDirectory,onPage,onHistory}) {
   return <section className="workspace-new-tab"><h1>New tab</h1><div className="workspace-new-options"><button onClick={()=>onChoose('terminal',{label:'Terminal'})}><Terminal/><span><strong>Terminal</strong><small>{rootReady?'Your shell, in this directory':'Your shell, in your home folder'}</small></span></button><button disabled={!rootReady} onClick={()=>onChoose('editor',{label:'Untitled.md',path:'Untitled.md',draft:true})}><FileText/><span><strong>Markdown file</strong><small>Write source or preview Markdown</small></span></button>
     <button disabled={!globalThis.frondoseDesktop?.browser?.available} title={globalThis.frondoseDesktop?.browser?.available?'Open an isolated Chromium tab':'Browser tabs require Frondose desktop'} onClick={()=>onChoose('browser',{label:'Browser'})}><Globe/><span><strong>Browser</strong><small>Browse websites and localhost in Chromium</small></span></button><button disabled={!rootReady} onClick={()=>onChoose('editor-home',{label:'Text editor'})}><FileText/><span><strong>Text editor</strong><small>Browse and edit workspace files</small></span></button>
+    {showCliSetup ? <button onClick={()=>onPage('cli')}><Terminal/><span><strong>Frondose CLI setup</strong><small>Install the frondose command for this computer</small></span></button> : null}
     </div>{!rootReady?<Button icon={Folder} onClick={onDirectory}>Choose workspace directory</Button>:null}<div className="workspace-new-shortcuts"><button onClick={()=>onPage('work-plan')}><ListChecks/>Work Plan</button><button onClick={()=>onChoose('automations',{label:'Automations'})}><RotateCcw/>Automations</button><button onClick={()=>onPage('projects')}><Folder/>Projects</button><button onClick={()=>onPage('tasks')}><ListChecks/>Routes</button><button onClick={()=>onPage('docs')}><BookOpen/>Docs</button><button onClick={onHistory}><RotateCcw/>Session history</button></div></section>;
 }

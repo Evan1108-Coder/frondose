@@ -1,6 +1,17 @@
 // Dated local development milestones; not fabricated public release dates.
 export const DOC_NOVEMBER = [
   {
+    id:'workspace-refresh-and-cli-setup',group:'updates',date:'2026-12-12',
+    title:'Easier CLI setup and fresher workspace status',
+    description:'Install the local command, refresh repository status on return, and make more space for terminals.',
+    sections:[
+      {id:'setup',title:'Set up the CLI from your workspace',paragraphs:['Open Frondose CLI from your sidebar or New tab. The desktop app uses your local Node and npm to install the bundled command offline. The setup tab closes after Frondose verifies installation; Docs and the manual package download remain available.']},
+      {id:'refresh',title:'See current workspace and GitHub status',paragraphs:['Frondose checks for CLI changes and local Git updates when you return to the workspace. Live GitHub reads still require an explicit opt-in for the connected repository.']},
+      {id:'usage',title:'See what the provider actually reports',paragraphs:['Codex refreshes usage on focus, accepts readings without a reported time-window duration, and labels recent readings as stale when checking temporarily fails. Claude Code opens the provider’s usage page; the workspace does not show an unverified Claude percentage.']},
+      {id:'toolbar',title:'Fold the terminal toolbar',paragraphs:['Use the right-edge chevron to tuck away terminal controls. Use the same button to reopen them without stopping your terminal.']},
+    ],related:['desktop-workspace-cli','public-mac-update-notices'],
+  },
+  {
     id:'github-private-repository-reads',group:'updates',date:'2026-12-08',
     title:'GitHub checks leave your checkout untouched',
     description:'Connect a repository without GitHub CLI background telemetry changing the project folder.',

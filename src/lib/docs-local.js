@@ -4,7 +4,6 @@ export const DOC_LOCAL = [
     group: 'workspace',
     title: 'Frondose workspace CLI',
     description: 'Inspect local workspace records and make reviewed planning changes from a terminal.',
-    appLink: {view:'cli',label:'Open Frondose CLI'},
     related: ['local-cli-workspace', 'to-do-list', 'workspace-activity'],
     sections: [
       { id: 'start', title: 'Connect to the running app', paragraphs: [
@@ -12,6 +11,7 @@ export const DOC_LOCAL = [
         'Open the matching Frondose app or local host first. The CLI only connects to this machine, defaults to port 4174, and accepts --port for an isolated local instance. Run workspace list and copy its exact ID; the CLI does not guess from your current directory.',
       ], download: { url: '/api/cli-download', label: 'Download CLI script' } },
       { id: 'install', title: 'Install the frondose command', paragraphs: [
+        'In the desktop app, open Frondose CLI from the sidebar or New tab, then select Install Frondose CLI. The app verifies the local install before closing the setup tab. This guide remains available in Docs.',
         'If you have Node and npm, download the package below and run npm install --global --offline --ignore-scripts ./frondose-cli.tgz from your downloads folder. The package contains only the Frondose CLI; it has no dependencies or install scripts.',
         'Run frondose help to verify the install. If the shell cannot find frondose, check that your user-managed npm global bin directory is on PATH. The CLI does not edit your shell configuration. To remove it, run npm uninstall --global frondose-workspace-cli.',
         'Run frondose dashboard --workspace WORKSPACE_ID for a terminal dashboard of saved Routes and To Dos. Press / to filter, r to refresh, or q to quit. Use --json for scripts and agents. The interactive dashboard requires the full CLI package, not just the standalone script.',

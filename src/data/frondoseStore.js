@@ -36,9 +36,11 @@ export function createFrondoseStore(api) {
   let operationId = 0;
   let bootstrapPromise = null;
   let eventsPromise = null;
+  let foregroundPromise = null;
   let mutationQueue = Promise.resolve();
   let pollTimer = null;
   let lastEventPoll = 0;
+  let lastForegroundPoll = null;
   let cliCursor = null;
   let cliSyncAvailable = true;
   const listeners = new Set();
@@ -56,17 +58,33 @@ export function createFrondoseStore(api) {
     pollTimer = null;
   }
 
+  const checksCli = () => cliSyncAvailable && api.cliSync && canonicalData?.meta?.product?.edition === "local";
+
+  function pollForeground({ forceEvents = false } = {}) {
+    if (foregroundPromise) return foregroundPromise;
+    if (!listeners.size || !canonicalData || globalThis.document?.hidden || snapshot.pendingMutations) return Promise.resolve();
+    lastForegroundPoll = Date.now();
+    const eventWait = canonicalData.runs?.some(run => ACTIVE_RUN_STATUSES.has(run.status)) ? 2_500 : 20_000;
+    const startedAt = lastEventPoll;
+    foregroundPromise = (async () => {
+      // Check the CLI cursor first: its cascading read and feature-specific
+      // invalidations must not be delayed behind an earlier general snapshot.
+      if (checksCli()) await refreshCliChanges();
+      if (!listeners.size || globalThis.document?.hidden || snapshot.pendingMutations) return;
+      if (lastEventPoll === startedAt && (forceEvents || Date.now() - lastEventPoll >= eventWait)) await refreshEvents();
+    })().finally(() => { foregroundPromise = null; });
+    return foregroundPromise;
+  }
+
   function schedulePoll() {
     clearPoll();
-    if (!listeners.size || !canonicalData || globalThis.document?.hidden) return;
+    if (!listeners.size || !canonicalData || globalThis.document?.hidden || foregroundPromise) return;
     const active = canonicalData.runs?.some((run) => ACTIVE_RUN_STATUSES.has(run.status));
     const wait = active ? 2_500 : 20_000;
-    const checkCli = cliSyncAvailable && api.cliSync && canonicalData.meta?.product?.edition === 'local';
     pollTimer = globalThis.setTimeout(async () => {
-      if (checkCli) await refreshCliChanges();
-      if (Date.now() - lastEventPoll >= wait) await refreshEvents();
+      await pollForeground();
       schedulePoll();
-    }, checkCli ? 2_000 : wait);
+    }, checksCli() ? 2_000 : wait);
     pollTimer.unref?.();
   }
 
@@ -235,13 +253,16 @@ export function createFrondoseStore(api) {
     };
   }
 
-  function resume() {
-    if (globalThis.document?.hidden) clearPoll();
-    else {
-      if (canonicalData) void refreshEvents();
-      else void refresh().catch(() => {});
-      schedulePoll();
+  function resume(event) {
+    clearPoll();
+    if (globalThis.document?.hidden) return;
+    if (!canonicalData) { void refresh().catch(() => {}); return; }
+    // Desktop refocus can emit both visibilitychange and focus. Coalesce them
+    // without stopping the recurring timer or re-running an in-flight read.
+    if (event?.type === 'focus' && lastForegroundPoll !== null && Date.now() - lastForegroundPoll < 750) {
+      schedulePoll(); return;
     }
+    void pollForeground({ forceEvents: true }).finally(schedulePoll);
   }
 
   function subscribe(listener) {

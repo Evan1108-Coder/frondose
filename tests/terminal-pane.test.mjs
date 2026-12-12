@@ -16,3 +16,17 @@ test('CLI tabs lazy-load a standalone terminal renderer, never the retired Workb
   for (const rule of ['.wb-terminal-canvas', '.wb-xterm', '.wb-terminal-latest', 'prefers-reduced-motion']) assert.ok(css.includes(rule));
   assert.doesNotMatch(pane, /terminalArrivals|setArrivals/);
 });
+
+test('the terminal toolbar disclosure hides its controls without replacing the split surface', async () => {
+  const [source, css] = await Promise.all([
+    '../src/components/workspace/TerminalWorkspace.jsx',
+    '../src/components/workspace/terminal-workspace.css',
+  ].map(file => readFile(new URL(file, import.meta.url), 'utf8')));
+  assert.match(source, /\[toolbarOpen, setToolbarOpen\] = useState\(true\)/);
+  assert.match(source, /id=\{toolbarId\} className="terminal-workspace-toolbar-actions" hidden=\{!toolbarOpen\}/);
+  assert.match(source, /aria-expanded=\{toolbarOpen\} aria-controls=\{toolbarId\}/);
+  assert.match(source, /morphTo=\{toolbarOpen \? ChevronUp : ChevronDown\}/);
+  assert.match(source, /<\/header>\s*<ErrorMessage[^\n]*\/>[\s\S]*?\{layout\.root \? <div className="terminal-split-root"><SplitSurface/);
+  assert.match(css, /\.terminal-workspace-toolbar-actions\[hidden\]\{display:none\}/);
+  assert.match(css, /\.terminal-workspace-toolbar-toggle\{grid-column:2;grid-row:1\}/);
+});

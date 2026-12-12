@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGrid, PanelLeft, Plus, RotateCw, Square, Terminal, X } from '../icons.jsx';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, LayoutGrid, PanelLeft, Plus, RotateCw, Square, Terminal, X } from '../icons.jsx';
 import { Button, Dialog, ErrorMessage } from '../../ui.jsx';
 import {terminalAiProvider} from '../../lib/workspace-context-drop.js';
 import { workbenchRequest } from '../../lib/workbench.js';
@@ -31,6 +31,8 @@ export function TerminalWorkspace({reviewRequest,onReviewConsumed,onActivateView
   const newlyCreatedTerminal = useRef(null);
   const [paneReview,setPaneReview]=useState(null),reviewedRequests=useRef(new Set());
   const [quickCommands, setQuickCommands] = useState(false);
+  const [toolbarOpen, setToolbarOpen] = useState(true);
+  const toolbarId = useId();
   const currentView = useRef(layoutKey);
   currentView.current = layoutKey;
   const choiceRef = useRef(launchChoice), createdRef = useRef(onSessionCreated);
@@ -146,8 +148,8 @@ export function TerminalWorkspace({reviewRequest,onReviewConsumed,onActivateView
 
   if (!workspaceId) return <div className="terminal-workspace-empty"><p>Choose a workspace to open a terminal.</p></div>;
   return <section ref={contextOwner} className="terminal-workspace" aria-label="Terminal workspace" onKeyDown={keyboard} data-field-defaults-exclude="true">
-    <header className="terminal-workspace-toolbar">
-      <div className="terminal-workspace-toolbar-actions">
+    <header className={`terminal-workspace-toolbar${toolbarOpen ? '' : ' is-collapsed'}`}>
+      <div id={toolbarId} className="terminal-workspace-toolbar-actions" hidden={!toolbarOpen}>
         <Button disabled={!summary || busy} onClick={() => setQuickCommands(true)}>Quick Commands</Button>
         <Button icon={Plus} disabled={!canStart || leaves.length >= MAX_TERMINAL_PANES} onClick={() => prepareLaunch()}>New</Button>
         <Button icon={PanelLeft} disabled={!canStart || !leaves.length || leaves.length >= MAX_TERMINAL_PANES} onClick={() => prepareLaunch('right')}>Split right</Button>
@@ -156,6 +158,12 @@ export function TerminalWorkspace({reviewRequest,onReviewConsumed,onActivateView
         <button type="button" className="terminal-workspace-icon" aria-label="Refresh existing terminal sessions" onClick={() => refresh().catch(setError)} disabled={busy}><RotateCw /></button>
         {leaves.length === 1 && active && ['running', 'stopping'].includes(active.status) ? <button type="button" className="terminal-workspace-icon" aria-label="Stop current terminal" onClick={() => { setError(null); setDialog({ type: 'stop', terminalId: active.id }); }}><Square /></button> : null}
       </div>
+      <button type="button" className="terminal-workspace-icon terminal-workspace-toolbar-toggle"
+        aria-label={toolbarOpen ? 'Hide terminal toolbar' : 'Show terminal toolbar'}
+        aria-expanded={toolbarOpen} aria-controls={toolbarId}
+        onClick={() => setToolbarOpen(current => !current)}>
+        <ChevronUp morphTo={toolbarOpen ? ChevronUp : ChevronDown} aria-hidden="true" interactive={false} />
+      </button>
     </header>
     <ErrorMessage error={error || summary?.folderError} />
     {unsupportedProfile ? <p className="terminal-workspace-notice" role="status">{profileReason}</p> : null}
