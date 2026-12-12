@@ -25,6 +25,22 @@ test('new tab, switch, close and reopen are view-only immutable operations', () 
   assert.equal(closed.tabs.length,1); assert.equal(reduce(closed,{type:'reopen'}).tabs.length,2);
   assert.equal(reduce(closed,{type:'close',id:closed.activeTabId}).tabs[0].contentType,'new-tab');
 });
+test('verified CLI installation retires only setup views, including in terminal groups', () => {
+  const setup = newWorkspaceTab('app', {page: {view: 'cli'}});
+  const terminal = newWorkspaceTab('terminal', {label: 'Running terminal'});
+  let state = reduce(initialWorkspaceTabs({view: 'workspace'}), {type: 'open', tab: terminal});
+  state = reduce(state, {type: 'open', tab: setup});
+  state = reduce(state, {type: 'group-tabs', id: setup.id, targetId: terminal.id});
+  state = reduce(state, {type: 'focus-view', id: setup.id});
+  const cleaned = reduce(state, {type: 'retire-cli-setup'});
+  assert.equal(cleaned.tabs.length, state.tabs.length);
+  const retained = cleaned.tabs.find(tab => tab.id === terminal.id);
+  assert.equal(retained.contentType, 'terminal');
+  assert.equal(retained.entityId, terminal.entityId);
+  assert.equal(cleaned.activeTabId, terminal.id);
+  assert.equal(cleaned.lastPageHash, '#/workspace');
+  assert.equal(reduce(cleaned, {type: 'retire-cli-setup'}), cleaned);
+});
 test('reorder and pin retain identities and reject unknown actions', () => {
   let state=reduce(initialWorkspaceTabs(),{type:'open'}); const id=state.activeTabId;
   state=reduce(state,{type:'pin',id}); assert.equal(state.tabs.find(t=>t.id===id).isPinned,true);

@@ -27,3 +27,47 @@ test('timeouts and close abort clean up the quota helper without touching a term
 test('native usage bridge is trusted, workspace-authorized, fixed-purpose and disabled in smoke checks',async()=>{const main=await readFile(new URL('../desktop/main.cjs',import.meta.url),'utf8'),preload=await readFile(new URL('../desktop/preload.cjs',import.meta.url),'utf8');assert.match(main,/provider-usage[^\n]+trusted\(event\)/);assert.match(main,/Provider account reads are disabled for this launch/);assert.match(main,/Unlock this workspace before reading/);assert.match(preload,/providerUsage: Object.freeze/);assert.doesNotMatch(preload,/account\/login|consumeCodexResetCredit|account\/logout/);});
 
 test('a cached quota window is marked expired when its reset passes without inventing zero usage',async()=>{const f=fixture({quota:{rateLimits:{primary:{usedPercent:42,windowDurationMins:300,resetsAt:2}}}});assert.equal((await f.service.read()).windows[0].expired,false);f.advance(1500);const value=await f.service.read();assert.equal(value.windows[0].expired,true);assert.equal(value.windows[0].usedPercent,42);assert.equal(f.spawns,1);await f.service.close();});
+
+test('native nullable window duration does not hide verified percentages or assign fake reset times',()=>{
+ const result=normalizeCodexQuota({rateLimits:{primary:{usedPercent:45,windowDurationMins:null,resetsAt:null},secondary:{usedPercent:60,windowDurationMins:null,resetsAt:2000000099}}});
+ assert.equal(result.status,'ready');
+ assert.deepEqual(result.windows.map(({minutes,label,usedPercent,resetsAt})=>[minutes,label,usedPercent,resetsAt]),
+  [[null,'Primary',45,null],[null,'Secondary',60,2000000099000]]);
+ assert.equal(normalizeCodexQuota({rateLimits:{primary:null}}).code,'not_reported');
+});
+
+test('a temporary quota failure retains only a recent snapshot of the verified same native account',async()=>{
+ let type='chatgpt',userId='user-secret',workspaceName='workspace-secret',problem=false;
+ const f=fixture({reply:(m,c)=>{
+  if(m.method==='initialize')c.respond(m,{});
+  if(m.method==='account/read')c.respond(m,{account:{type,planType:'plus',workspaceName},userId});
+  if(m.method==='account/rateLimits/read'){
+   if(problem)c.stdout.emit('data',Buffer.from(JSON.stringify({id:m.id,error:{message:'private transient provider error'}})+'\n'));
+   else c.respond(m,windows);
+  }
+ }});
+ const initial=await f.service.read();
+ f.advance(6001);problem=true;
+ const stale=await f.service.read({refresh:true});
+ assert.equal(stale.status,'stale');
+ assert.deepEqual(stale.windows,initial.windows);
+ assert.equal(stale.updatedAt,initial.updatedAt);
+ assert.equal(stale.lastAttemptAt,7001);
+ assert.doesNotMatch(JSON.stringify(stale),/secret|private transient/);
+ f.advance(6001);problem=false;
+ assert.equal((await f.service.read({refresh:true})).status,'ready');
+ f.advance(6001);problem=true;workspaceName='another';
+ assert.equal((await f.service.read({refresh:true})).status,'unavailable');
+ f.advance(6001);problem=false;
+ await f.service.read({refresh:true});
+ f.advance(6001);problem=true;userId='another';
+ assert.equal((await f.service.read({refresh:true})).windows.length,0);
+ f.advance(6001);problem=false;
+ await f.service.read({refresh:true});
+ f.advance(600000);problem=true;
+ assert.equal((await f.service.read()).status,'unavailable');
+ f.advance(6001);type='amazonBedrock';
+ assert.equal((await f.service.read({refresh:true})).code,'unsupported_account');
+ assert.ok(!f.child.sent.some(m=>m.method==='account/rateLimits/read'));
+ await f.service.close();
+});

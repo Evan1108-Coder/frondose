@@ -150,6 +150,28 @@ function reduceWorkspaceTabs(state, action) {
     // Workspace is a New tab screen, not an app tab. Record its accepted URL
     // separately so returning from Docs/Settings is a restore, not a new link.
     case 'accept-workspace-route': return state.lastPageHash === '#/workspace' ? state : { ...state, lastPageHash: '#/workspace' };
+    case 'retire-cli-setup': {
+      const setup = view => view.contentType === 'app' && view.page.view === 'cli';
+      const prune = tab => {
+        if (setup(tab)) return [];
+        if (tab.contentType !== 'group') return [tab];
+        const views = tab.views.filter(view => !setup(view));
+        if (views.length === tab.views.length) return [tab];
+        if (!views.length) return [];
+        if (views.length === 1) return [newWorkspaceTab(views[0].contentType, { ...views[0], isPinned: tab.isPinned, customLabel: tab.customLabel || views[0].customLabel }, tab.id)];
+        const layout = tab.views.filter(setup).reduce((layout, view) => removeViewLayout(layout, view.id), tab.layout);
+        return [{ ...tab, views, layout, activeViewId: views.some(view => view.id === tab.activeViewId) ? tab.activeViewId : views[0].id }];
+      };
+      const tabs = state.tabs.flatMap(prune);
+      const previous = state.recentlyClosed || [];
+      const recentlyClosed = previous.flatMap(prune);
+      if (tabs.length === state.tabs.length && tabs.every((tab, i) => tab === state.tabs[i]) &&
+          recentlyClosed.length === previous.length && recentlyClosed.every((tab, i) => tab === previous[i])) return state;
+      if (!tabs.length) tabs.push(newWorkspaceTab());
+      const activeTabId = tabs.some(tab => tab.id === state.activeTabId) ? state.activeTabId : tabs[0].id;
+      const lastPageHash = state.lastPageHash === '#/cli' ? '#/workspace' : state.lastPageHash;
+      return { ...state, tabs, activeTabId, recentlyClosed, lastPageHash };
+    }
     case 'navigate': {
       const focused = activeWorkspaceView(active);
       const disposition = workspaceNavigationDisposition(focused, action.tab);
