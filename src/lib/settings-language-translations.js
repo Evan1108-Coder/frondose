@@ -1,6 +1,11 @@
 // Product-owned copy only, shared by the Settings rail, page controls, and search.
 const locales = ['zh-Hans', 'zh-Hant', 'fr', 'de', 'it', 'ja', 'ko', 'pt-BR', 'es'];
 const rows = {
+  'Confirmations': ['确认操作', '確認操作', 'Confirmations', 'Bestätigungen', 'Conferme', '確認', '확인', 'Confirmações', 'Confirmaciones'],
+  'Don’t ask again for this action': ['此操作不再询问', '此操作不再詢問', 'Ne plus demander pour cette action', 'Bei dieser Aktion nicht mehr nachfragen', 'Non chiedere più per questa azione', 'この操作について今後確認しない', '이 작업에 대해 다시 묻지 않기', 'Não perguntar novamente para esta ação', 'No volver a preguntar para esta acción'],
+  'Close a working terminal tab': ['关闭正在运行的终端标签页', '關閉正在執行的終端機分頁', 'Fermer un onglet de terminal actif', 'Aktiven Terminal-Tab schließen', 'Chiudi una scheda Terminale attiva', '実行中のターミナルタブを閉じる', '실행 중인 터미널 탭 닫기', 'Fechar uma aba de terminal ativa', 'Cerrar una pestaña de terminal activa'],
+  'Close browser pages': ['关闭浏览器页面', '關閉瀏覽器頁面', 'Fermer les pages du navigateur', 'Browserseiten schließen', 'Chiudi le pagine del browser', 'ブラウザページを閉じる', '브라우저 페이지 닫기', 'Fechar páginas do navegador', 'Cerrar páginas del navegador'],
+  'Delete a To Do': ['删除待办事项', '刪除待辦事項', 'Supprimer une tâche', 'Aufgabe löschen', 'Elimina un’attività', 'To Do を削除', '할 일 삭제', 'Excluir uma tarefa', 'Eliminar una tarea'],
   'This workspace': ['此工作区', '此工作區', 'Cet espace de travail', 'Dieser Arbeitsbereich', 'Questa area di lavoro', 'このワークスペース', '이 작업 공간', 'Este espaço de trabalho', 'Este espacio de trabajo'],
   'Onboarding Checklist': ['入门清单', '入門清單', 'Liste de prise en main', 'Einrichtungscheckliste', 'Lista di configurazione', 'セットアップチェックリスト', '시작 체크리스트', 'Checklist de configuração', 'Lista de configuración'],
   'CLI Agents': ['命令行代理', '命令列代理程式', 'Agents en ligne de commande', 'CLI-Agenten', 'Agenti da riga di comando', 'CLI エージェント', 'CLI 에이전트', 'Agentes de linha de comando', 'Agentes de línea de comandos'],

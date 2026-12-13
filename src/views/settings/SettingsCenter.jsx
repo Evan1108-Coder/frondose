@@ -20,6 +20,7 @@ import { CircleUser, Paintbrush, Bell, Code, Sparkles, LayoutGrid, GitBranch, In
 import { FrondoseSymbol } from '../../components/Brand.jsx';
 import { SidebarResizeHandle } from '../../components/SidebarResizeHandle.jsx';
 import { FrondoseAgentOrb } from '../../components/FrondoseAgentOrb.jsx';
+import { ConfirmationSettings } from '../../components/ConfirmationPreference.jsx';
 import { useFrondoseAgentAppearance } from '../../lib/frondose-agent-appearance.js';
 import { frondoseActions } from '../../data/useFrondose.js';
 import { frondoseApi } from '../../data/api.js';
@@ -131,6 +132,7 @@ function SettingsContent({ section, teamId }) {
   if(isLocalProduct(data)&&section===SUPPORT_LOG_SECTION)return <SupportLogs/>;
   if (isLocalProduct(data) && ['preferences', 'workspace-tabs', 'privacy', 'workspace', 'session-history'].includes(section)) return <LocalWorkspaceSettings section={section}/>;
   if (section === 'languages') return <LanguageSettings/>;
+  if (isLocalProduct(data) && section === 'confirmations') return <ConfirmationSettings/>;
   if (isLocalProduct(data) && section === 'terminal') return <LocalTerminalSettings/>;
   if (isLocalProduct(data) && section === 'notifications') return <LocalNotificationSettings/>;
   if (isLocalProduct(data) && ['computer-use','dictation','emulators'].includes(section)) return <Suspense fallback={<p role="status">Opening settings…</p>}><WorkstationToolsSettings section={section}/></Suspense>;

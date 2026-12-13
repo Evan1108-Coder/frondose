@@ -10,9 +10,9 @@ import { newWorkspaceTab, workspaceTabsReducer, initialWorkspaceTabs, persistedW
 const require = createRequire(import.meta.url), { setupCommand, nativeEditorRunning, vscodeWebSetup } = require('../desktop/editor-tab-setup.cjs');
 test('mixed runtime/app groups still review browser closure and release app leases', () => {
   const source = readFileSync(new URL('../src/components/workspace/WorkspaceSurface.jsx', import.meta.url), 'utf8');
-  assert.match(source, /commitClose=useCallback\(\(target,browserReviewed=false\)/);
-  assert.match(source, /if\(!browserReviewed&&workspaceTabViews\(target\)\.some/);
-  assert.match(source, /commitClose\(browserClose,true\)/);
+  assert.match(source, /browsers\.length && !browserConfirmed && shouldConfirm\('close-browser'\)/);
+  assert.match(source, /await globalThis\.frondoseDesktop\.browser\.close/);
+  assert.match(source, /commitClose\(browserClose,\{browserConfirmed:true,remember:skipBrowser\}\)/);
 });
 test('portal tabs allow HTTPS and loopback HTTP only', () => { assert.equal(tabAppUrl('https://gateway.example/guacamole/', 'guacamole'), 'https://gateway.example/guacamole/'); assert.equal(tabAppUrl('http://127.0.0.1:8080/', 'web-console'), 'http://127.0.0.1:8080/'); });
 for (const address of ['http://192.168.0.4/', 'file:///tmp/code', 'javascript:alert(1)', 'https://user:password@host/', 'https://host/?token=secret', 'https://host/#token']) test(`unsafe portal rejected ${address}`, () => assert.throws(() => tabAppUrl(address, 'guacamole')));

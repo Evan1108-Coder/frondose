@@ -71,9 +71,8 @@ export function FrondoseCliView() {
       {workspaceCliSetup?.supported ? <>
         {!setupStatus ? <p role="status">Checking the local installation…</p>
           : setupStatus.state === 'unavailable' ? <p role="status">{setupStatus.reason ?? 'Use the manual installation below in this window.'}</p>
-          : <p>Installs the bundled package with your local npm, offline. It does not change your shell configuration.</p>}
+          : <p className="frondose-cli-install-note">Installs the bundled package with your local npm, offline. It does not change your shell configuration.</p>}
         {installError ? <ErrorMessage error={installError}/> : null}
-        <Button variant="ghost" disabled={installBusy} onClick={() => { setInstallError(null); void workspaceCliSetup.refresh(); }}>Check installation again</Button>
       </> : null}
     </header>
     <div className="frondose-cli-guides">

@@ -9,7 +9,6 @@ import { readWorkspaceOnboarding } from '../../lib/workspace-onboarding.js';
 import { DEFERRED_WORKSTATION_TOOLS, isDeferredWorkstationTool } from '../../lib/workstation-tool-availability.js';
 import './workstation-tools.css';
 const Checkpoints = lazy(() => import('../WorkbenchCheckpoints.jsx').then(m => ({ default: m.WorkbenchCheckpoints })));
-const AgentChat = lazy(() => import('./WorkspaceAgentChat.jsx').then(m => ({ default: m.WorkspaceAgentChat })));
 const labels = { ai: 'AI sessions', versions: 'Versions' };
 
 export function WorkstationTool(props) {
@@ -45,14 +44,14 @@ function ActiveWorkstationTool({ workspaceId, binding, view, onChoose, beforeAct
   const resultMessage=output?.message||(output?.created?'Environment created. Start it explicitly when ready.':output?.started?'Environment started.':output?.stopped?'The owned session stopped.':output?.removed?'The stopped container was removed. Project files were not deleted.':output?.exists===false?'No owned environment exists. Any unconfirmed creation lock was cleared.':output?.running!==undefined?`${output.name} · ${output.running?'Running':'Stopped'} · ${output.image}`:output?.booted?'Simulator started. Find devices again to refresh its state.':output?.granted?'Selected application authorized.':output?.acted?'The requested control action returned successfully. Inspect again to verify its result.':null);
   if (view.rootVersion && view.rootVersion !== binding?.version) return <section className="workstation-tool"><h1>Directory changed</h1><p>Open a new tool tab for the current workspace directory.</p></section>;
   return <section className="workstation-tool" aria-label={labels[view.toolId]}><header><h1>{labels[view.toolId]}</h1>{ai ? <Button disabled={busy} onClick={() => setRevision(n => n + 1)}>Refresh availability</Button> : null}</header><ErrorMessage error={error}/>{!ai && !binding ? <p>Link a workspace directory before using this tool.</p> : <>
-    {ai ? <AiSessions key={workspaceId} workspaceId={workspaceId} binding={binding} native={native} ask={ask} onChoose={onChoose} revision={revision} initialConversationId={view.conversationId}/> : null}
+    {ai ? <AiSessions key={workspaceId} workspaceId={workspaceId} binding={binding} native={native} ask={ask} onChoose={onChoose} revision={revision}/> : null}
     {view.toolId === 'versions' ? <VersionsPanel workspaceId={workspaceId} binding={binding} onChoose={onChoose} beforeAction={beforeAction}/> : null}
   </>}{resultMessage?<p role="status">{resultMessage}</p>:null}{output?.text !== undefined ? <pre className="workstation-tool-output" tabIndex={0}>{output.text || 'The command returned no text output.'}</pre> : null}
   {review ? <Dialog title={review.title || 'Review tool action'} onClose={() => !busy && setReview(null)} closeDisabled={busy}><div className="workstation-review"><p>{review.description}</p>{review.payload?.command ? <pre>{review.payload.command}</pre> : null}<p>{review.native ? 'This uses the selected native application or microphone.' : 'Workspace: ' + (binding?.path || 'No directory linked')}</p></div><footer className="form-submit-row"><Button disabled={busy} onClick={() => setReview(null)}>Cancel</Button><Button variant="primary" busy={busy} onClick={() => { if (review.rootVersion !== binding?.version) { setReview(null); setError(Error('The directory changed. Review this action again.')); return; } const execute = () => void perform(review); beforeAction ? beforeAction(execute) : execute(); }}>Confirm action</Button></footer></Dialog> : null}</section>;
 }
 function Availability({ state, fallback }) { return <p className="workstation-availability">{state?.message || fallback || 'Checking prerequisites…'}</p>; }
-function AiSessions({workspaceId,binding,native,ask,onChoose,revision,initialConversationId}) {
-  const [mode,setMode]=useState('chat');
+function AiSessions({workspaceId,binding,native,ask,onChoose,revision}) {
+  const [mode,setMode]=useState('terminal');
   const [providers,setProviders]=useState(null),[error,setError]=useState(null);
   useEffect(()=>{
     if(mode!=='terminal')return;
@@ -67,9 +66,8 @@ function AiSessions({workspaceId,binding,native,ask,onChoose,revision,initialCon
   const installed=(providers??[]).filter(row=>row.installed).sort((a,b)=>Number(b.id===defaultCli)-Number(a.id===defaultCli));
   return <div className="workspace-ai-sessions">
     <div className="workspace-ai-modes" role="group" aria-label="AI session mode">
-      {Object.entries({chat:'Chat',terminal:'Terminal',apps:'Desktop apps'}).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} onClick={()=>setMode(id)}>{label}</button>)}
+      {Object.entries({terminal:'Terminal',apps:'Desktop apps'}).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} onClick={()=>setMode(id)}>{label}</button>)}
     </div>
-    <div hidden={mode!=='chat'}><Suspense fallback={<p>Opening conversations…</p>}><AgentChat workspaceId={workspaceId} binding={binding} initialConversationId={initialConversationId} native={native}/></Suspense></div>
     {mode==='terminal' ? <section><h2>Terminal agents</h2><p>Open an installed coding agent in its own terminal. A shell or terminal-only agent doesn’t expose a structured transcript.</p><ErrorMessage error={error}/>
       <div className="workstation-actions">{installed.map(row=><Button key={row.id} onClick={()=>onChoose('terminal',{providerId:row.id,label:row.title||aiProviderName(row.id)})}>{row.title||aiProviderName(row.id)}</Button>)}<Button onClick={()=>onChoose('terminal',{label:'Terminal'})}>Open shell</Button></div>
       {!providers&&!error?<p role="status">Checking installed agents…</p>:providers&&!providers.some(row=>row.installed)?<p>No installed AI terminal agents detected.</p>:null}

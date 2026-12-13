@@ -85,7 +85,7 @@
 .workspace-directory-heading > svg { width:15px;height:15px;flex:none;color:var(--muted); }
 .workspace-directory-heading strong { font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1; }
 .workspace-directory-heading .icon-button { width:24px;height:24px; }
-.workspace-files-resizer { width:5px;flex:none;cursor:col-resize;background:var(--border-soft);touch-action:none; }
+.workspace-files-resizer { width:5px;flex:none;cursor:col-resize;background:transparent;touch-action:none; }
 .workspace-files-resizer:hover,.workspace-files-resizer:focus-visible { background:var(--accent); }
 .workspace-files-resizer[data-collapse="true"] { background:var(--warning); }
 .workspace-tab-content { flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;position:relative; }
