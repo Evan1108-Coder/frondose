@@ -87,7 +87,10 @@ export function BrowserWorkspace({ workspaceId, tabId, initialUrl = 'about:blank
     if (!available) return undefined;
     return bridge.onState(state => {
       if (state.workspaceId !== workspaceId || state.tabId !== tabId) return;
-      if (state.event === 'focus' && activeRef.current) focusCallback.current?.();
+      if (state.event === 'focus' && activeRef.current) {
+        addressInput.current?.blur();
+        focusCallback.current?.();
+      }
       applyState(state);
     });
   }, [available, bridge, workspaceId, tabId, applyState]);
@@ -97,16 +100,23 @@ export function BrowserWorkspace({ workspaceId, tabId, initialUrl = 'about:blank
     let disposed = false, frame = null;
     let shown = false, previousBounds = '';
     const hide = () => { if (shown) { shown = false; previousBounds = ''; void bridge.hide(identity()).catch(() => {}); } };
+    const blocked = () => document.hidden || document.documentElement.dataset.workspaceDragging === 'true'
+      || document.querySelector('dialog[open], [role="dialog"]:not([inert]), [aria-modal="true"]:not([inert]), [role="menu"]:not([inert])')
+      || host.current?.closest('[inert]');
     const measure = () => {
       if (disposed) return;
-      if (frame !== null) cancelAnimationFrame(frame);
+      if (blocked()) {
+        // Don't wait for a paint to yield clicks to a newly mounted app dialog.
+        if (frame !== null) { cancelAnimationFrame(frame); frame = null; }
+        hide(); return;
+      }
+      if (frame !== null) return;
       frame = requestAnimationFrame(() => {
         frame = null;
         if (disposed || !host.current) return;
-        const overlay = document.querySelector('dialog[open], [role="dialog"], [aria-modal="true"], [role="menu"]');
         const rect = host.current.getBoundingClientRect();
         const bounds = visibleGuestBounds(host.current);
-        if (document.hidden || document.documentElement.dataset.workspaceDragging === 'true' || overlay || !bounds || directoryOverlayBlocksGuest(host.current, rect)) { hide(); return; }
+        if (blocked() || !bounds || directoryOverlayBlocksGuest(host.current, rect)) { hide(); return; }
         const serialized = JSON.stringify(bounds);
         if (shown && previousBounds === serialized) return;
         shown = true;
@@ -119,7 +129,7 @@ export function BrowserWorkspace({ workspaceId, tabId, initialUrl = 'about:blank
     // Native guests are not DOM-clipped. Hide them while an app dialog/menu or
     // mobile file drawer is open, otherwise they could intercept those controls.
     const overlays = new MutationObserver(measure);
-    overlays.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-modal', 'role', 'class', 'style', 'hidden'] });
+    overlays.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-modal', 'role', 'class', 'style', 'hidden', 'inert'] });
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
     window.addEventListener('frondose:workspace-view-geometry', measure);
@@ -162,8 +172,7 @@ export function BrowserWorkspace({ workspaceId, tabId, initialUrl = 'about:blank
       <button type="button" aria-label="Go back" title="Go back" disabled={!available || !page.canGoBack || busy} onClick={() => command('back')}><ArrowLeft /></button>
       <button type="button" aria-label="Go forward" title="Go forward" disabled={!available || !page.canGoForward || busy} onClick={() => command('forward')}><ArrowRight /></button>
       <button type="button" aria-label="Reload page" title="Reload page" disabled={!available || busy} onClick={() => command('reload')}><RotateCw className={page.loading ? 'spin' : ''} /></button>
-      <form onSubmit={submit} data-field-defaults-exclude="true"><Globe /><input ref={addressInput} aria-label="Browser address" placeholder="Search or enter a web address" value={address} onChange={event => setAddress(event.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} /><button type="submit" disabled={busy}>Go</button></form>
-      <span className="workspace-browser-engine" title="Frondose embeds Chromium. Firefox and your installed browser profiles cannot be embedded in this tab."><Globe interactive={false}/><span>Chromium</span></span>
+      <form onSubmit={submit} data-field-defaults-exclude="true"><Globe /><input ref={addressInput} aria-label="Browser address" placeholder="Search or enter a web address" value={address} onChange={event => setAddress(event.target.value)} onFocus={event => event.currentTarget.select()} onMouseDown={event=>{if(event.button===0&&document.activeElement!==event.currentTarget){event.preventDefault();event.currentTarget.focus();}}} autoComplete="off" autoCapitalize="off" spellCheck={false} /><button type="submit" disabled={busy}>Go</button></form>
       {bridge?.importData && !applicationId ? <button type="button" aria-label="Import browser data" title="Import browser data" onClick={()=>setImportOpen(true)}><Download/></button> : null}
       {bridge?.savedPasswords && !applicationId ? <button type="button" aria-label="Saved passwords for this site" title="Saved passwords for this site" disabled={busy||page.loading||!page.url.startsWith('https://')} onClick={async()=>{setBusy(true);setError(null);try{await bridge.savedPasswords(identity());}catch(cause){setError(cause.message);}finally{setBusy(false);}}}><KeyRound/></button> : null}
       {available ? <button type="button" aria-label="Open in default browser" title="Open in default browser" disabled={page.url === 'about:blank'} onClick={async () => { try { await bridge.openExternal({ url: page.url }); } catch (cause) { setError(cause.message); } }}><ExternalLink /></button> : null}
