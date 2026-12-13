@@ -1,6 +1,17 @@
 // Dated local development milestones; not fabricated public release dates.
 export const DOC_NOVEMBER = [
   {
+    id:'cleaner-workspace-controls',group:'updates',date:'2026-12-13',
+    title:'Cleaner tabs and more reliable To Dos',
+    description:'Keep more room for your work and control when Frondose asks for confirmation.',
+    sections:[
+      {id:'confirmations',title:'Choose which actions ask first',paragraphs:['Use the checkbox when closing a browser or working terminal tab, or when deleting a single To Do. Change these choices in Settings → Confirmations. Skipping the terminal prompt keeps its processes running. Unsaved Frondose drafts and security approvals remain protected.']},
+      {id:'todo',title:'Change a shared To Do in either list',paragraphs:['Use New To-do at the top of your list. Deleting the same To Do from an Area or the normal list removes it from both; other items with the same title are not deleted.']},
+      {id:'tabs',title:'Keep tab controls out of the way',paragraphs:['Right-click a tab for split actions. The browser address is selected the first time you focus its field. The previous structured Chat view is no longer shown; native terminals and saved session data stay in place.']},
+      {id:'cli',title:'Setup disappears after a verified install',paragraphs:['Frondose verifies the CLI automatically, including when you return after a manual install. The setup entry and tab close only after Frondose detects a valid installation.']},
+    ],related:['desktop-workspace-cli','work-plan-and-first-run'],
+  },
+  {
     id:'workspace-refresh-and-cli-setup',group:'updates',date:'2026-12-12',
     title:'Easier CLI setup and fresher workspace status',
     description:'Install the local command, refresh repository status on return, and make more space for terminals.',

@@ -1,5 +1,5 @@
 import {
-  ChevronUp,
+  ChevronUp, PanelTop,
   Import, ShieldKeyhole, ShieldPlus, ClipboardClock, ClipboardType, Languages, FolderCheck, Trash2, SpellCheck2, GitPullRequestArrow, Command,
   FileClock, CircleFadingArrowUp, PanelsRightBottom, ArrowDownToLine, CircleArrowDown, ListEnd, BadgePlus, Download,
   GalleryVerticalEnd, BrainCircuit, MousePointerClick, AudioLines, TabletSmartphone, Container, GitCompare, FileScan,
@@ -19,6 +19,7 @@ export const DOC_ARTICLE_ICONS = Object.freeze({
   'frondose-app-cli': {iconName:'SquareCode',iconNode:SquareCode},
   'public-mac-update-notices':{iconName:'Download',iconNode:Download},
   'workspace-refresh-and-cli-setup':{iconName:'ChevronUp',iconNode:ChevronUp},
+  'cleaner-workspace-controls':{iconName:'PanelTop',iconNode:PanelTop},
   'github-private-repository-reads':{iconName:'GitPullRequestArrow',iconNode:GitPullRequestArrow},
   'desktop-workspace-cli':{iconName:'Command',iconNode:Command},
   'work-plan-and-first-run':{iconName:'Rows3',iconNode:Rows3},

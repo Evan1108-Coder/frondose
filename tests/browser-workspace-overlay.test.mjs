@@ -112,7 +112,7 @@ test('browser observation tracks clipping ancestors, while native focus is expli
   assert.match(source, /node = node.parentElement\) resize.observe\(node\)/);
   assert.match(source, /'class', 'style', 'hidden'/);
   assert.match(source, /state.workspaceId !== workspaceId \|\| state.tabId !== tabId/);
-  assert.match(source, /state.event === 'focus' && activeRef.current\) focusCallback.current\?\.\(\)/);
+  assert.match(source, /state.event === 'focus' && activeRef.current\) \{\s*addressInput.current\?\.blur\(\);\s*focusCallback.current\?\.\(\)/);
   assert.match(source, /shown && previousBounds === serialized/);
   assert.match(source, /dataset.workspaceDragging === 'true'/);
   assert.match(source, /window.addEventListener\('frondose:workspace-view-geometry', measure\)/);

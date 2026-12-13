@@ -38,7 +38,11 @@
   }
   .rumbo-app.sidebar-auto-hidden.sidebar-peek > .sidebar.sidebar-v2 { transform: translateX(0); pointer-events: auto; box-shadow: 14px 0 36px #0004; }
   .sidebar-edge-reveal { position: fixed; z-index: 63; left: 0; top: 12px; bottom: 12px; width: 12px; padding: 0; border: 0; background: transparent; }
-  .sidebar-edge-reveal:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--hover); }
+  .sidebar-edge-reveal:focus-visible { outline: none; }
+  .sidebar-edge-reveal:focus-visible::after {
+    content: ''; position: absolute; top: calc(50% - 15px); left: 4px;
+    width: 4px; height: 30px; border-radius: 4px; background: var(--focus);
+  }
   .rumbo-app.sidebar-auto-hidden .topbar > .navigation-trigger { display: inline-grid; }
   .rumbo-app.sidebar-preview-mode:not(.in-settings) { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 12px; perspective: 900px; }
   .rumbo-app.sidebar-preview-mode:not(.in-settings) > .sidebar.sidebar-v2 { grid-column: 1; grid-row: 1; min-width: 0; width: 100%; }
