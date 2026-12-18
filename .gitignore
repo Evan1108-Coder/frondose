@@ -12,5 +12,6 @@ npm-debug.log*
 dist-desktop/
 dist-desktop-next/
 dist-desktop-updater/
+dist-desktop-qa-*/
 dist-desktop-windows-updater/
 dist-updater-client/

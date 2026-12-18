@@ -369,6 +369,11 @@ app.on('before-quit', event => {
     nativeAction(() => requestQuit())();
     return;
   }
+  if (quotaService && !quotaQuitting && nativeUpdater?.critical()) {
+    // Signal the quota helper to stop without cancelling Squirrel's own quit.
+    quotaQuitting = true;
+    void quotaService.close().catch(() => {});
+  }
   if (quotaService && !quotaQuitting) {
     event.preventDefault();
     quotaQuitting = true;

@@ -42,7 +42,7 @@ function newerStableVersion(candidate, installed) {
 }
 function createDesktopUpdateService({ adapter, configured = false, reason = 'Release hosting is not configured for this build.', version = '0.0.0', load = async () => null, save = async () => {}, prepare = async () => { throw Error('Update safety checks are unavailable.'); }, now = Date.now } = {}) {
   const events = new EventEmitter();
-  let reviewedIdentity = null;
+  let reviewedIdentity = null, probing = null, wakeCount = 0;
   let state = { phase: configured ? 'idle' : 'unconfigured', currentVersion: version, reason: configured ? null : reason, release: null, progress: null, scheduledAt: null, dismissed: false, error: null, blockers: [] }, receipt = null, operation = null, closed = false, generation = 0, installSafety = null;
   const snapshot = () => structuredClone(state);
   const change = values => { if (!closed && Object.entries(values).some(([key, value]) => state[key] !== value)) { state = { ...state, ...values }; events.emit('state', snapshot()); } };
@@ -63,14 +63,22 @@ function createDesktopUpdateService({ adapter, configured = false, reason = 'Rel
     } catch { configured = false; change({ phase: 'unconfigured', reason: 'Update preferences could not be read safely. No update will run.' }); }
     return snapshot();
   }
-  async function check() {
-    if (!configured || closed) return snapshot();
-    return run(async () => {
+  async function check({ background = false } = {}) {
+    if (!configured || closed || state.phase === 'installing' ||
+        (background && !['idle', 'available', 'error'].includes(state.phase))) return snapshot();
+    if (operation) return operation;
+    const result = run(async () => {
       const epoch = ++generation;
-      change({ phase: 'checking', error: null, blockers: [] });
-      const info = await adapter.check();
+      if (!background) change({ phase: 'checking', error: null, blockers: [] });
+      let info;
+      try { info = await adapter.check(); }
+      catch (error) {
+        // A failed periodic request must not dismiss an offer or cover the workspace.
+        if (background) return snapshot();
+        throw error;
+      }
       if (closed || epoch !== generation) return snapshot();
-      if (!info) { reviewedIdentity = null; change({ phase: 'idle', release: null, scheduledAt: null, progress: null }); return snapshot(); }
+      if (!info) { reviewedIdentity = null; change({ phase: 'idle', release: null, scheduledAt: null, progress: null, error: null, blockers: [] }); return snapshot(); }
       const release = publicRelease(info);
       if (!newerStableVersion(release.version, version)) { reviewedIdentity = null; change({ phase: 'idle', release: null, scheduledAt: null }); return snapshot(); }
       const identity = releaseIdentity(info);
@@ -80,15 +88,26 @@ function createDesktopUpdateService({ adapter, configured = false, reason = 'Rel
       const same = receipt?.version === release.version && (receipt.identity ? receipt.identity === identity : receipt.choice === 'later' || receipt.scheduledAt <= now());
       const scheduled = same && receipt.choice === 'tonight';
       const missed = scheduled && receipt.scheduledAt <= now();
-      change({ release, progress: null, phase: missed ? 'blocked' : scheduled ? 'scheduled' : 'available', scheduledAt: scheduled && !missed ? receipt.scheduledAt : null, dismissed: Boolean(same && (receipt.choice === 'later' || scheduled)), error: missed ? 'The scheduled time passed while Frondose was closed. Choose Install now when you are ready.' : null });
+      change({ release, progress: null, phase: missed ? 'blocked' : scheduled ? 'scheduled' : 'available', scheduledAt: scheduled && !missed ? receipt.scheduledAt : null, dismissed: Boolean(same && (receipt.choice === 'later' || scheduled)), error: missed ? 'The scheduled time passed while Frondose was closed. Choose Update and restart when you are ready.' : null });
       return snapshot();
     });
+    if (background) {
+      probing = result;
+      void result.finally(() => { if (probing === result) probing = null; });
+    }
+    return result;
   }
-  async function install() {
+  async function install(scheduledTime = null) {
+    const startedAtWake = wakeCount;
     if (!configured || !state.release || closed) return snapshot();
     const selected = state.release.version;
     return run(async () => {
       // Scheduling is not consent to interrupt work. No stop/discard API exists.
+      // Consume a schedule once, even if the download fails or a draft blocks restart.
+      if (matches() && receipt.choice === 'tonight') {
+        await persist({ version: selected, identity: reviewedIdentity, choice: 'later', scheduledAt: null });
+      }
+      if (closed) return snapshot();
       change({ phase: 'preparing', error: null, blockers: [], scheduledAt: null });
       let safety;
       try {
@@ -107,14 +126,30 @@ function createDesktopUpdateService({ adapter, configured = false, reason = 'Rel
         change({ phase: 'preparing' });
         try { safety = await prepare(); await safety.recheck(); }
         catch (error) { showBlocked(error); return snapshot(); }
+        if (closed) return snapshot();
+        if (startedAtWake !== wakeCount || scheduledTime !== null && (now() < scheduledTime || now() - scheduledTime > 15 * 60_000)) {
+          showBlocked(Error('The computer resumed or the scheduled window passed. Choose Update and restart when ready.'));
+          return snapshot();
+        }
         installSafety = safety;
         change({ phase: 'installing', progress: 100 });
-        await adapter.install();
+        await adapter.install(async () => {
+          await safety.recheck();
+          if (closed || startedAtWake !== wakeCount || scheduledTime !== null &&
+              (now() < scheduledTime || now() - scheduledTime > 15 * 60_000)) {
+            throw Error('Update approval expired.');
+          }
+        });
         return snapshot();
       } finally { if (state.phase !== 'installing') { installSafety = null; await safety?.release?.(); } }
     });
   }
   async function choose(choice, selectedVersion) {
+    if (probing) {
+      const identity = reviewedIdentity;
+      await probing;
+      if (!identity || reviewedIdentity !== identity) return snapshot();
+    }
     if (!configured || !state.release || selectedVersion !== state.release.version || operation || closed || state.phase === 'installing') return snapshot();
     if (!['later', 'tonight', 'now', 'cancel'].includes(choice)) throw Error('Choose a supported update action.');
     if (choice === 'now') return install();
@@ -126,9 +161,10 @@ function createDesktopUpdateService({ adapter, configured = false, reason = 'Rel
     });
   }
   async function tick({ resumed = false } = {}) {
+    if (resumed) wakeCount++;
     if (closed || operation || state.phase !== 'scheduled' || !matches() || now() < state.scheduledAt) return snapshot();
-    if (resumed || now() - state.scheduledAt > 60000) { change({ phase: 'blocked', error: 'The scheduled time passed while the computer was unavailable. Choose Install now when you are ready.', scheduledAt: null }); return snapshot(); }
-    return install();
+    if (resumed || now() - state.scheduledAt > 60000) { change({ phase: 'blocked', error: 'The scheduled time passed while the computer was unavailable. Choose Update and restart when you are ready.', scheduledAt: null }); return snapshot(); }
+    return install(state.scheduledAt);
   }
   return { init, check, choose, tick, snapshot, canReviewCleanup: version => !closed && !operation && state.phase === 'blocked' && state.release?.version === version, reportBlockers(items) { if (state.phase === 'blocked') change({ blockers: cleanBlockers(items), error: null }); }, onState(callback) { events.on('state', callback); return () => events.off('state', callback); }, close() { closed = true; generation++; adapter?.cancel?.(); Promise.resolve(installSafety?.release?.()).catch(() => {}); events.removeAllListeners(); } };
 }

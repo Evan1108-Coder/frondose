@@ -141,6 +141,6 @@ test('dirty form proof excludes searches and never captures password text', () =
 test('native bridge and frontend expose a narrow update flow, never feed URLs or shutdown commands', async () => {
   const [preload, main, ui, app] = await Promise.all(['desktop/preload.cjs', 'desktop/main.cjs', 'src/components/DesktopUpdates.jsx', 'src/App.jsx'].map(path => readFile(new URL('../' + path, import.meta.url), 'utf8')));
   assert.match(preload, /respondSafety/); assert.match(main, /trusted\(event\)/); assert.doesNotMatch(preload, /setFeedURL|quitAndInstall|feedUrl/);
-  for (const label of ['Install tonight', 'Install now', 'Not now', 'Minimize', 'Go to Docs']) assert.ok(ui.includes(label));
+  for (const label of ['Install tonight', 'Update and restart', 'Not now', 'Minimize', 'Go to Docs']) assert.ok(ui.includes(label));
   assert.match(app, /inert=\{nativeUpdateCritical/); assert.match(ui, /desktopUpdateDraftBlockers\(\)/);
 });

@@ -149,6 +149,22 @@ export async function packageDesktop({ root = fileURLToPath(new URL('../', impor
   const electronVersion = packageJson.devDependencies?.electron;
   if (!/^\d+\.\d+\.\d+$/.test(electronVersion || '')) throw Error('Pin an exact Electron version before packaging.');
   const architecture = desktopBuildArchitecture(args);
+  const { releaseBuild } = require('./desktop/release-build.cjs');
+  const release = releaseBuild(env, desktopTarget.platform, args);
+  if (release) {
+    if (buildVersion !== packageJson.version || buildVersion !== JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8')).version)
+      throw Error('Release version must match the reviewed package and lockfile.');
+    if (desktopTarget.platform !== 'darwin' && architecture !== 'x64') throw Error('Unsupported release architecture.');
+    const target = desktopTarget.platform === 'darwin' ? 'mac' : desktopTarget.platform === 'win32' ? 'windows' : 'linux';
+    if (!release.feedUrl.endsWith('/stable/' + target + '-' + architecture + '/')) throw Error('Incorrect platform feed.');
+    release.publicMacNotices = false;
+  }
+  const { signedMacReleaseConfig } = require('./desktop/mac-update-release.cjs');
+  const signedMac = signedMacReleaseConfig({
+    feedUrl: env.FRONDOSE_MAC_RELEASE_FEED,
+    macTeamId: env.FRONDOSE_MAC_RELEASE_TEAM,
+    platform: desktopTarget.platform, arch: architecture, args, buildVersion,
+  });
   const parent = stagingRoot(env.FRONDOSE_DESKTOP_STAGING_ROOT || tmpdir());
   await access(parent, constants.W_OK);
   const sourceNativeRoot = join(root, 'node_modules/node-pty');
@@ -161,6 +177,11 @@ export async function packageDesktop({ root = fileURLToPath(new URL('../', impor
       const clientBuild = input === 'dist/client';
       await copyPackageInput(clientBuild ? clientDirectory : join(root, input), join(stage, input), { clientBuild });
     }
+    if (signedMac || release) {
+      const path = join(stage, 'desktop/release-config.json');
+      const defaults = JSON.parse(await readFile(path, 'utf8'));
+      await writeFile(path, JSON.stringify({ ...defaults, ...(release || signedMac) }));
+    }
     if (buildVersion) {
       const lockPath = join(stage, 'package-lock.json');
       const lock = JSON.parse(await readFile(lockPath, 'utf8'));
@@ -172,9 +193,10 @@ export async function packageDesktop({ root = fileURLToPath(new URL('../', impor
     const tools = join(stage, '.frondose-build-bin');
     await writeNpmShims(tools, process.execPath, npm);
     const childEnv = packagingEnvironment(env, process.execPath, tools);
+    if (signedMac || release && desktopTarget.platform === 'darwin') childEnv.CSC_IDENTITY_AUTO_DISCOVERY = 'true';
     childEnv.npm_execpath = npm;
     await run(process.execPath, [npm, ...desktopProductionInstallArgs(architecture)], { cwd: stage, env: childEnv });
-    await run(process.execPath, [cli, '--projectDir', stage, '--config', join(stage, 'config/electron-builder.cjs'), '--config.directories.output', output, '--config.electronVersion', electronVersion, ...args], { cwd: stage, env: childEnv });
+    await run(process.execPath, [cli, '--publish', 'never', '--projectDir', stage, '--config', join(stage, 'config/electron-builder.cjs'), '--config.directories.output', output, '--config.electronVersion', electronVersion, ...args], { cwd: stage, env: childEnv });
     await writeFile(join(output, 'frondose-build.json'), JSON.stringify({ version: buildVersion || packageJson.version, platform: desktopTarget.platform, targetBranch: desktopTarget.branch, architecture, electronVersion, nodeVersion: process.version, nativeRebuild: 'isolated-staging-only', inputs: [...DESKTOP_PACKAGE_INPUTS], lockSha256: createHash('sha256').update(await readFile(join(stage, 'package-lock.json'))).digest('hex') }, null, 2) + '\n');
     console.log('Desktop package built. Root Node-native dependencies and local workspace data were not rebuilt or copied.');
   } catch (error) { failure = error; }

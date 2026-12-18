@@ -75,7 +75,7 @@ function UpdateBlockerList({ blockers, review = false }) {
 function UpdateProgress({ state, onMinimize }) {
   const downloading = state.phase === 'downloading', installing = state.phase === 'installing';
   const percent = downloading ? Math.floor(state.progress || 0) : null;
-  const description = downloading ? `Preparing the update… ${percent}%` : installing ? 'Installing the verified update and restarting Frondose…' : 'Checking saved drafts, open windows and running work…';
+  const description = downloading ? `Getting the update in the background… ${percent}%` : installing ? 'Installing the verified update and restarting Frondose…' : 'Checking saved drafts, open windows and running work…';
   return <Dialog title={titleFor(state.phase)} className="native-update-dialog is-progress" closeDisabled hideCloseButton onClose={onMinimize}>
     <div className="native-update-body">
       <p className="native-update-version">Frondose {state.release?.version}</p>
@@ -117,7 +117,10 @@ export function DesktopUpdates({ hasOpenEditor = false, pendingMutations = false
     if (busy) return;
     setBusy(true); setLocalError(null); setCleanupResult(null);
     if (choice === 'now') setOpen(true);
-    try { await desktopUpdateCommand({ operation: 'choose', choice, version: latest.current.release?.version }); }
+    try {
+      await desktopUpdateCommand({ operation: 'choose', choice, version: latest.current.release?.version });
+      if (choice !== 'now') setOpen(false);
+    }
     catch (error) { setLocalError(error); }
     finally { setBusy(false); }
   };
@@ -149,33 +152,44 @@ export function DesktopUpdates({ hasOpenEditor = false, pendingMutations = false
   const minimize = () => { setOpen(false); requestAnimationFrame(() => compactButton.current?.focus()); };
   return createPortal(<div className="native-update-ui" data-app-update-ui="true">
     {!shownPrompt && publicOffer ? <PublicUpdatePrompt key={publicOffer} version={publicOffer}/> : null}
-    {shownPrompt ? <aside className={`native-update-prompt ${prompt ? '' : 'is-leaving'}`} inert={!prompt || undefined} aria-hidden={!prompt || undefined} aria-label="App update available"><header><strong>Update available</strong><IconButton label="Not now" disabled={busy || !prompt} onClick={() => action('later')}><X/></IconButton></header><p>Frondose {shownPrompt.release.version} is ready.</p><button className="native-update-text-link" onClick={() => setOpen(true)}>Release notes</button><div className="native-update-actions"><Button variant="primary" disabled={busy || !prompt} onClick={() => action('now')}>Update</Button></div><ErrorMessage error={localError}/></aside> : null}
+    {shownPrompt ? <aside className={`native-update-prompt ${prompt ? '' : 'is-leaving'}`} inert={!prompt || undefined} aria-hidden={!prompt || undefined} aria-label="App update available"><header><strong>Update available</strong><IconButton label="Not now" disabled={busy || !prompt} onClick={() => action('later')}><X/></IconButton></header><p role="status">Frondose {shownPrompt.release.version} is ready. Your workspace stays on this computer.</p><button className="native-update-text-link" onClick={() => setOpen(true)}>Release notes</button><div className="native-update-actions"><Button variant="primary" disabled={busy || !prompt} onClick={() => action('now')}>Update and restart</Button></div><ErrorMessage error={localError}/></aside> : null}
     {compact ? <button ref={compactButton} className="native-update-compact" onClick={() => setOpen(true)}><Clock aria-hidden="true"/><span>{titleFor(state.phase)}{state.phase === 'downloading' ? ` · ${Math.floor(state.progress || 0)}%` : ''}</span></button> : null}
     {open ? (progress ? <UpdateProgress state={state} onMinimize={minimize}/> : review ? <Dialog key="cleanup-review" title="Review items to close" className="native-update-dialog" onClose={cancelReview} closeDisabled={busy}>
       <div className="native-update-body"><p>Frondose will close only the items below. Stopping a terminal ends its running process and may interrupt unfinished work. Drafts, loaded Browser pages and other windows stay open.</p><UpdateBlockerList blockers={review.items} review/></div>
       <div className="form-submit-row"><Button onClick={cancelReview} disabled={busy}>Cancel</Button><Button variant="danger" onClick={confirmCleanup} disabled={busy}>{busy ? 'Closing items…' : 'Close all listed items'}</Button></div>
     </Dialog> : <Dialog key="update-details" title={titleFor(state.phase)} className="native-update-dialog" onClose={minimize} closeDisabled={busy}>
       <div className="native-update-body">{state.blockers?.length ? <><p className="native-update-version">Frondose {state.release?.version}</p><UpdateBlockerList blockers={state.blockers}/></> : <ReleaseDetails state={state}/>} {state.scheduledAt ? <p>Scheduled for {timeLabel(state.scheduledAt)} on this computer. If it is asleep or closed, Frondose will ask again.</p> : null}
-        {cleanupResult ? <p role="status">{cleanupResult.unconfirmed ? 'Some items did not confirm that they closed. Review the remaining blockers before updating.' : state.blockers?.length ? 'The reviewed items are closed. Finish the remaining items before updating.' : 'The reviewed items are closed. Choose Install now when you’re ready.'}</p> : null}
+        {cleanupResult ? <p role="status">{cleanupResult.unconfirmed ? 'Some items did not confirm that they closed. Review the remaining blockers before updating.' : state.blockers?.length ? 'The reviewed items are closed. Finish the remaining items before updating.' : 'The reviewed items are closed. Choose Update and restart when you’re ready.'}</p> : null}
         {state.canCleanup ? <Button disabled={busy} onClick={reviewCleanup}>Review items to close</Button> : null}
         <ErrorMessage error={localError || (!state.blockers?.length && state.error ? Error(state.error) : null)}/></div>
-      <div className="form-submit-row"><Button icon={Minus} onClick={minimize}>Minimize</Button>{state.phase === 'scheduled' ? <Button disabled={busy} onClick={() => action('cancel')}>Cancel scheduled update</Button> : null}<Button disabled={busy} onClick={() => action('tonight')}>Install tonight</Button><Button variant="primary" disabled={busy} onClick={() => action('now')}>{state.blockers?.length ? 'Try again' : 'Install now'}</Button></div>
+      <div className="form-submit-row"><Button icon={Minus} onClick={minimize}>Minimize</Button>{state.phase === 'scheduled' ? <Button disabled={busy} onClick={() => action('cancel')}>Cancel scheduled update</Button> : null}<Button disabled={busy} onClick={() => action('tonight')}>Install tonight</Button><Button variant="primary" disabled={busy} onClick={() => action('now')}>{state.blockers?.length ? 'Try again' : 'Update and restart'}</Button></div>
     </Dialog>) : null}
   </div>, document.body);
 }
 
 export function DesktopUpdateSettings() {
   const state = useDesktopUpdates(), [error, setError] = useState(null), [busy, setBusy] = useState(false);
-  const notice = state.publicNotice;
+  const notice = state.release ? null : state.publicNotice;
   const canCheck = Boolean(notice) || !['unsupported', 'unconfigured'].includes(state.phase);
-  async function command(operation, version) { setBusy(true); setError(null); try { await desktopUpdateCommand({ operation, version }); } catch (cause) { setError(cause); } finally { setBusy(false); } }
+  async function command(operation, version, choice) {
+    setBusy(true); setError(null);
+    if (choice === 'now') window.dispatchEvent(new Event('frondose:show-app-update'));
+    try { await desktopUpdateCommand({ operation, version, choice }); }
+    catch (cause) { setError(cause); }
+    finally { setBusy(false); }
+  }
   return <><header className="settings-heading"><div><h1>App updates</h1><p>Update Frondose on this computer.</p></div></header><section className="settings-group"><div className="settings-panel native-update-settings"><h2>Frondose {state.currentVersion || 'desktop'}</h2>
     {notice ? <p role="status">{notice.phase === 'available' ? `Frondose ${notice.version} is ready to download. Open the DMG to install it.` : publicNoticeCopy[notice.phase]}</p> : <p>{state.reason || titleFor(state.phase)}</p>}
     {state.scheduledAt ? <p>Install at {timeLabel(state.scheduledAt)}</p> : null}
-    {state.release ? <><strong>{state.release.name}</strong><p>{state.release.version}</p><Button onClick={() => window.dispatchEvent(new Event('frondose:show-app-update'))}>Review update</Button></> : null}
+    {state.release ? <><strong>{state.release.name}</strong>
+      <p>Your projects and settings stay on this computer. Frondose checks for unfinished work before restarting.</p>
+      <div className="native-update-actions">
+        {state.phase === 'available' ? <Button variant="primary" disabled={busy} onClick={() => command('choose', state.release.version, 'now')}>Update and restart</Button> : null}
+        <Button onClick={() => window.dispatchEvent(new Event('frondose:show-app-update'))}>Review update</Button>
+      </div></> : null}
     <div className="native-update-actions">
       <Button icon={RefreshCw} disabled={busy || running(state.phase) || notice?.phase === 'checking' || !canCheck} onClick={() => command('check')}>Check for updates</Button>
       {notice?.phase === 'available' ? <Button icon={ArrowDownToLine} disabled={busy} onClick={() => command('public-download', notice.version)}>Download update</Button> : null}
-      {state.downloadsAvailable ? <Button icon={ArrowDownToLine} onClick={() => command('downloads')}>Open installer downloads</Button> : null}
+      {!state.release && state.downloadsAvailable ? <Button icon={ArrowDownToLine} onClick={() => command('downloads')}>Open installer downloads</Button> : null}
     </div><ErrorMessage error={error || (state.error ? Error(state.error) : null)}/></div></section></>;
 }

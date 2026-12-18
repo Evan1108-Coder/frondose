@@ -37,6 +37,8 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 ## Frondose product decisions
 
+- December 17 Mac update preference: offer one in-app action to download, verify and restart in place with the existing profile. Keep the manual installer fallback for previews that lack a trusted update feed. Never ask the user to transfer their workspace.
+
 - December 12 release workflow: once a requested desktop change is finished and verified, carry it through the affected GitHub branches, new versioned Mac DMGs and website release. Test the updater from the previous public build using disposable app copies and a temporary workspace first. Never replace Evan’s installed app, stop owner sessions, overwrite existing versioned downloads, or switch the public feed before verifying the new artifacts. Report any verification or deployment blocker explicitly.
 
 - December 12 dogfooding priorities: make project/task planning and Work Plan the product story alongside existing CLI tools. Treat importing and continuing provider-owned chats as a separate, capability-verified design discussion, not permission to sync browser histories or credentials. Keep Frondose CLI setup discoverable until a real install is confirmed. Automatically refresh local workspace state and visibly opted-in read-only GitHub status without remounting active terminals, starting agent work, or extending repository consent. Show only verified provider quota data (label cached values and unsupported paths honestly), and keep the terminal toolbar fold reversible with a right-edge chevron.

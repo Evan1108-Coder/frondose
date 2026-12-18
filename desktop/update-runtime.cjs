@@ -1,36 +1,48 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
-const { promisify } = require('node:util');
-const { execFile } = require('node:child_process');
 const { createDesktopUpdateService, releaseConfiguration } = require('./update-service.cjs');
 const { createUpdateStorage } = require('./update-storage.cjs');
 const { createLocalAdapter } = require('./local-update.cjs');
 const { blocked, cleanBlockers, leaseBlockers, rendererKinds } = require('./update-blockers.cjs');
 const { createUpdateCleanup } = require('./update-cleanup.cjs');
 const { createPublicUpdateNotice } = require('./public-update-notice.cjs');
+const { macFeedUrl, verifyMacUpdateLocation } = require('./mac-update-release.cjs');
+const { verificationKey } = require('./release-signature.cjs');
+const { artifactFor, verifyCached, verifyWindowsPublisher } = require('./update-artifact.cjs');
+const { createUpdateDiscovery } = require('./update-discovery.cjs');
 
 // Only immutable, owner-provisioned packaging configuration selects a feed.
 // No renderer URL, GH_TOKEN, Orca endpoint or caller-supplied executable is used.
 async function createNativeUpdater({ app, origin, window: getWindow, browserHost: getBrowserHost, ownsServer = () => false, terminalTargets = () => [], powerMonitor, onPhase = () => {}, publicNotices = true, config = require('./release-config.json') }) {
-  let configured = false, validConfig = true, reason = 'Automatic updates are not configured for this build.', settings;
+  let configured = false, validConfig = true, reason = 'Automatic updates are not configured for this build.', settings, feedUrl;
   try { settings = releaseConfiguration(config); }
   catch { validConfig = false; settings = releaseConfiguration(); reason = 'The packaged release configuration is invalid. No update requests will be made.'; }
+  let linuxKey, expected;
   if (app.isPackaged && settings.feedUrl && app.getVersion() !== '0.0.0') {
+    feedUrl = settings.feedUrl;
     if (process.platform === 'darwin' && settings.macTeamId) {
       try {
-        const result = await promisify(execFile)('/usr/bin/codesign', ['-dv', '--verbose=4', process.execPath], { timeout: 5000, maxBuffer: 20000 });
-        configured = result.stderr.split('\n').includes(`TeamIdentifier=${settings.macTeamId}`);
-      } catch { /* fail closed; no signing/security override */ }
-      if (!configured) reason = 'This Mac build has no matching publisher signature. Use a local/manual build; automatic installation is unavailable.';
-    } else if (process.platform === 'win32' && settings.windowsPublisherName) configured = true;
-    else if (process.platform === 'linux' && process.env.APPIMAGE) reason = 'This AppImage has no authenticated release feed. Use a verified manual download.';
+        feedUrl = macFeedUrl(settings, process.arch);
+        await verifyMacUpdateLocation(process.execPath, settings.macTeamId);
+        configured = true;
+      } catch { reason = 'In-app updates need a verified Frondose installation in a writable folder. Move Frondose to Applications and reopen it.'; }
+    } else if (process.platform === 'win32' && process.arch === 'x64' && settings.windowsPublisherName && !process.env.PORTABLE_EXECUTABLE_FILE) {
+      try { await verifyWindowsPublisher(process.execPath, settings.windowsPublisherName); configured = true; }
+      catch { reason = 'Cannot verify the installed Windows publisher.'; }
+    } else if (process.platform === 'linux' && process.arch === 'x64' && process.env.APPIMAGE) {
+      try { linuxKey = verificationKey(config.linuxUpdatePublicKey); configured = true; }
+      catch { reason = 'This AppImage has no authenticated release feed. Use a verified manual download.'; }
+    }
     else reason = 'This build uses manual installation. A signed publisher build or supported AppImage is needed for automatic updates.';
   }
-  let native, progressCallback, timer, safetyRequest = null, lastState;
+  let native, progressCallback, timer, safetyRequest = null, lastState, nativeInstallRequested = false;
   if (configured) {
     const { MacUpdater, NsisUpdater, AppImageUpdater } = require('electron-updater');
     const Type = process.platform === 'darwin' ? MacUpdater : process.platform === 'win32' ? NsisUpdater : AppImageUpdater;
-    native = new Type({ provider: 'generic', url: settings.feedUrl });
+    native = new Type({ provider: 'generic', url: feedUrl, useMultipleRangeRequest: false });
+    native.requestHeaders = { 'x-user-staging-id': '' };
+    native.disableDifferentialDownload = Boolean(linuxKey);
+    native.logger = null;
     native.autoDownload = false;
     native.autoInstallOnAppQuit = false;
     native.allowDowngrade = false;
@@ -93,11 +105,41 @@ async function createNativeUpdater({ app, origin, window: getWindow, browserHost
   configured ||= Boolean(local);
   const storage = createUpdateStorage(app.getPath('userData'));
   const service = createDesktopUpdateService({ configured, reason, version: app.getVersion(), ...storage, prepare, adapter: native ? {
-    async check() { const result = await native.checkForUpdates(); return result?.isUpdateAvailable ? result.updateInfo : null; },
-    async download(callback) { progressCallback = callback; try { await native.downloadUpdate(); } finally { progressCallback = null; } },
-    install() { return new Promise((_resolve, reject) => { native.once('error', reject); try { native.quitAndInstall(false, true); } catch (error) { reject(error); } }); },
+    async check() {
+      const result = await native.checkForUpdates();
+      if (!result?.isUpdateAvailable) return null;
+      expected = artifactFor(result.updateInfo, process.platform, process.arch, linuxKey);
+      return result.updateInfo;
+    },
+    async download(callback) {
+      if (nativeInstallRequested) throw Error('Reopen Frondose before retrying the installer.');
+      progressCallback = callback;
+      try {
+        await native.downloadUpdate();
+        const path = native.downloadedUpdateHelper?.file;
+        if (!path || !expected) throw Error('No verified update is available.');
+        await verifyCached(path, expected);
+        if (process.platform === 'win32') await verifyWindowsPublisher(path, settings.windowsPublisherName);
+        callback(100);
+      } finally { progressCallback = null; }
+    },
+    install(recheck) {
+      if (nativeInstallRequested) throw Error('Reopen Frondose before retrying the installer.');
+      nativeInstallRequested = true;
+      if (process.platform === 'darwin') {
+        return require('./mac-update-handoff.cjs').handoff(require('electron').autoUpdater, recheck)
+          .finally(() => native.closeServerIfExists());
+      }
+      return new Promise((_resolve, reject) => {
+        const failed = () => reject(Error('The verified installer could not start. Reopen Frondose before retrying.'));
+        native.once('error', failed);
+        try { native.quitAndInstall(process.platform === 'win32', true); }
+        catch { native.removeListener('error', failed); failed(); }
+      });
+    },
   } : local });
   const targets = () => [...terminalTargets(), ...(getBrowserHost()?.updaterBlankPageTargets?.() || [])];
+  const discovery = native ? createUpdateDiscovery({ service }) : null;
   const cleanup = createUpdateCleanup({ targets });
   let cleanupBusy = false;
   let publicStartup, publicTimer;
@@ -116,7 +158,7 @@ async function createNativeUpdater({ app, origin, window: getWindow, browserHost
   });
   await Promise.all([service.init(), publicNotice?.init()]);
   const checkPublicIfStale = () => { void publicNotice?.check({ ifStale: true }); };
-  const resumed = () => { void service.tick({ resumed: true }); checkPublicIfStale(); };
+  const resumed = () => { void service.tick({ resumed: true }); void discovery?.check(); checkPublicIfStale(); };
   powerMonitor.on('resume', resumed);
   let localFingerprint, polling = false;
   async function pollLocal() {
@@ -124,10 +166,11 @@ async function createNativeUpdater({ app, origin, window: getWindow, browserHost
     polling = true;
     try {
       const fingerprint = await local.fingerprint();
-      if (fingerprint !== localFingerprint) { localFingerprint = fingerprint; await service.check(); }
-    } finally { polling = false; }
+      if (fingerprint !== localFingerprint) { await service.check(); localFingerprint = fingerprint; }
+    } catch { /* A temporarily unavailable owner staging directory is not an offer. */ }
+    finally { polling = false; }
   }
-  timer = setInterval(() => { void service.tick(); void pollLocal(); }, local ? 3000 : 15000); timer.unref?.();
+  timer = setInterval(() => { void service.tick(); void discovery?.check(); void pollLocal(); }, local ? 3000 : 15000); timer.unref?.();
   return {
     state,
     async command(payload) {
@@ -148,7 +191,7 @@ async function createNativeUpdater({ app, origin, window: getWindow, browserHost
           return { result, state: state() };
         } finally { cleanupBusy = false; }
       }
-      if (payload?.operation === 'check') { cleanup.clear(); await Promise.all([service.check(), publicNotice?.check()]); return state(); }
+      if (payload?.operation === 'check') { cleanup.clear(); await Promise.all([discovery ? discovery.check({ manual: true }) : service.check(), publicNotice?.check()]); return state(); }
       if (payload?.operation === 'public-dismiss' && publicNotice) { await publicNotice.dismiss(payload.version); return state(); }
       if (payload?.operation === 'public-download' && publicNotice) return { url: publicNotice.download(payload.version) };
       if (payload?.operation === 'choose') { cleanup.clear(); await service.choose(payload.choice, payload.version); return state(); }
@@ -156,10 +199,10 @@ async function createNativeUpdater({ app, origin, window: getWindow, browserHost
       throw Error('Unsupported update operation.');
     },
     safety(payload) { if (safetyRequest && payload?.nonce === safetyRequest.nonce) safetyRequest.finish(payload); return { received: true }; },
-    critical() { return ['preparing', 'installing'].includes(lastState?.phase); },
+    critical() { return lastState?.phase === 'installing'; },
     start() {
       send('update-state', state());
-      if (local) void pollLocal(); else if (configured) void service.check();
+      if (local) void pollLocal(); else void discovery?.check();
       if (publicNotice && !publicStartup) {
         publicStartup = setTimeout(checkPublicIfStale, 5000); publicStartup.unref?.();
         // Check for staleness on a short timer, so manual and wake checks also reset the six-hour window.

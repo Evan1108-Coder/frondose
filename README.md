@@ -170,6 +170,8 @@ Frondose can discover many installed coding CLIs. Here are some of the tools in 
 
 ## Installation
 
+**Updates:** The Mac preview alerts you to new downloads. It cannot upgrade itself to a signed app. The [in-app updater](docs/mac-in-app-updates.md) is in development for signed releases. Keep your existing workspace folder when upgrading.
+
 ### macOS early preview
 
 Download Frondose from [frondose.com](https://frondose.com/). See the [Mac Setup guide](https://frondose.com/setup/) for screenshots, first-open troubleshooting, and upgrade instructions. In **Apple menu → About This Mac**, choose the **Apple Silicon** DMG if you see an Apple chip (such as M1 or M4), or the **Intel** DMG if you see an Intel processor.

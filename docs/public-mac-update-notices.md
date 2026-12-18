@@ -1,6 +1,6 @@
 # Public Mac update notices
 
-The first public macOS build that can discover updates is 0.1.19. Earlier public builds need a one-time manual upgrade from the website. The notice hands off to the browser; it does not install, quit the app, move data, or override macOS security. Developer ID signing and a separate authenticated installer feed are required for public in-app Mac installation. Windows, Linux and owner-staged updates are unchanged by this channel.
+The first public macOS build that can discover updates is 0.1.19. Preview builds still hand off to the browser; they do not install, quit the app, move data, or override macOS security. Signed builds can use the separate [in-app Mac updater](./mac-in-app-updates.md). Users on a preview build need to install the first signed build once. Windows, Linux and owner-staged updates are unchanged by the preview channel.
 
 Packaged Mac builds with `publicMacNotices: true` and no native installer feed read `https://frondose.com/updates/stable.json`. The static endpoint needs no login, query, token, cookie, redirect or workspace data. Serve it over HTTPS with `Content-Type: application/json` and `Cache-Control: no-cache`. Before each release:
 
